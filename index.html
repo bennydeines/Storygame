@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wir zwei – unsere Geschichte</title>
+  <meta name="theme-color" content="#1a0610">
+  <link rel="stylesheet" href="css/style.css?v=6">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="ui">
+    <section id="title" class="screen hidden">
+      <div class="tbox">
+        <p class="kicker">Ein Spiel für zwei</p>
+        <h1 class="logo">Wir <em>zwei</em></h1>
+        <p class="names" id="tNames"></p>
+        <div class="ornament"><i></i><span>♥</span><i></i></div>
+        <div class="menu">
+          <button type="button" class="btn gold big" id="bStory">Unsere Geschichte</button>
+          <button type="button" class="btn" id="bSetup">Wer seid ihr?</button>
+          <button type="button" class="btn" id="bOptions">Steuerung &amp; Optionen</button>
+        </div>
+        <p class="hint" id="tProgress"></p>
+      </div>
+    </section>
+
+    <section id="setup" class="screen hidden">
+      <div class="panel wide">
+        <div class="phead"><button type="button" class="btn ghost" data-back>◂ Zurück</button><h2>Wer seid ihr?</h2><span></span></div>
+        <div class="setgrid">
+          <div class="pcol" id="set_him"><canvas id="pHim" width="300" height="380"></canvas><div class="form"></div></div>
+          <div class="pcol" id="set_her"><canvas id="pHer" width="300" height="380"></canvas><div class="form"></div></div>
+        </div>
+        <div class="srow center"><label>In der Band spielt er</label><div class="opts" id="sInst"></div></div>
+        <p class="hint center">Die Vorschau wechselt zwischen Ball-Outfit und Alltags-Look. Alles lässt sich später ändern.</p>
+        <div class="center"><button type="button" class="btn gold big" id="sDone">Fertig – los geht’s ♥</button></div>
+      </div>
+    </section>
+
+    <section id="chapters" class="screen hidden">
+      <div class="panel wide">
+        <div class="phead"><button type="button" class="btn ghost" data-back>◂ Zurück</button><h2>Unsere Geschichte</h2><span></span></div>
+        <div id="chList"></div>
+        <p class="hint center">Neue Kapitel kommen nach und nach dazu.</p>
+      </div>
+    </section>
+
+    <section id="options" class="screen hidden">
+      <div class="panel wide">
+        <div class="phead"><button type="button" class="btn ghost" data-back>◂ Zurück</button><h2>Steuerung &amp; Optionen</h2><span></span></div>
+        <div class="ogrid">
+          <div>
+            <h3>Steuerung</h3>
+            <table class="ctrl">
+              <tr><th></th><th>Er</th><th>Sie</th></tr>
+              <tr><td>Richtungen</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr>
+              <tr><td>Aktion / Weiter</td><td><kbd>Leertaste</kbd></td><td><kbd>Enter</kbd></td></tr>
+              <tr><td>Pause</td><td colspan="2"><kbd>Esc</kbd></td></tr>
+            </table>
+            <div class="srow"><label>Tasten</label><div class="opts" id="oSwap"></div></div>
+            <p class="hint">🎮 Controller: Steuerkreuz + A. Ein Controller steuert „Sie“, zwei Controller steuern beide.</p>
+          </div>
+          <div>
+            <h3>Spiel</h3>
+            <div class="srow"><label>Schwierigkeit</label><div class="opts" id="oDiff"></div></div>
+            <div class="srow"><label>Grafik</label><div class="opts" id="oQual"></div></div>
+            <div class="srow"><label>Wackeln</label><div class="opts" id="oShake"></div></div>
+            <div class="srow"><label>Musik</label><div class="opts slider"><input type="range" id="oMusic"><output id="oMusicV"></output></div></div>
+            <div class="srow"><label>Effekte</label><div class="opts slider"><input type="range" id="oSfx"><output id="oSfxV"></output></div></div>
+            <div class="srow"><label>Takt-Ausgleich</label><div class="opts slider"><input type="range" id="oOffset"><output id="oOffsetV"></output></div></div>
+            <p class="hint">Fühlen sich Treffer immer „zu spät“ an (z.&nbsp;B. Bluetooth-Kopfhörer), Takt-Ausgleich erhöhen.</p>
+            <button type="button" class="btn ghost danger" id="oReset">Alles zurücksetzen</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pause" class="screen hidden dim">
+      <div class="panel small">
+        <h2>Pause</h2>
+        <button type="button" class="btn gold big" id="pResume">Weiter</button>
+        <button type="button" class="btn" id="pRestart">Kapitel neu starten</button>
+        <button type="button" class="btn ghost" id="pMenu">Zur Kapitelübersicht</button>
+      </div>
+    </section>
+
+    <section id="memory" class="screen hidden dim">
+      <div class="memwrap">
+        <div class="polaroid"><img id="mImg" alt="Erinnerungsfoto"><p class="pcap" id="mCap"></p></div>
+        <div class="panel mstats">
+          <p class="kicker" id="mKicker"></p>
+          <h2>Erinnerung freigeschaltet</h2>
+          <div class="stars" id="mStars"></div>
+          <div class="sgrid" id="mStats"></div>
+          <div class="center btns">
+            <button type="button" class="btn gold big" id="mBack">Weiter ▸</button>
+            <button type="button" class="btn ghost" id="mAgain">Nochmal spielen</button>
+          </div>
+          <p class="hint center" id="mNext"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="loading"><p>Wir zwei</p><small id="loadMsg">lädt …</small></div>
+
+  <script>
+    (function () {
+      var VER = 6;
+      var files = ['core', 'fx', 'chars', 'scene_ball', 'scene_hill', 'scene_date', 'scene_rain', 'scene_taco', 'scene_teck', 'audio', 'music', 'rhythm', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'main'];
+      function fail(m) { document.getElementById('loadMsg').innerHTML = m; }
+      function next(i) {
+        if (i >= files.length) {
+          var old = files.filter(function (f) { return !window.WZ || !WZ.FILES || WZ.FILES[f] !== VER; });
+          if (old.length) return fail('Veraltete oder fehlende Dateien: js/' + old.join('.js, js/') + '.js<br><small>Neu hochladen, kurz warten, dann Strg+F5.</small>');
+          try { WZ.app.boot(); } catch (e) { console.error(e); fail('Fehler beim Start: ' + e.message); }
+          return;
+        }
+        var s = document.createElement('script');
+        s.src = 'js/' + files[i] + '.js?v=' + VER;
+        s.onload = function () { next(i + 1); };
+        s.onerror = function () { fail('Datei fehlt: js/' + files[i] + '.js'); };
+        document.head.appendChild(s);
+      }
+      next(0);
+    })();
+  </script>
+</body>
+</html>
