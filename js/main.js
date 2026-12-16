@@ -18,7 +18,7 @@
     { n: 8, title: 'Die Insel', sub: 'Kroatien – Grillen, Meer & ganz viel Nähe', icon: '🏝️', ready: true },
     { n: 9, title: 'Teenscamp', sub: 'Highschool-Theater: Zicke, Sportler & der Prom', icon: '🎭', ready: true },
     { n: 10, title: 'Kappelberg', sub: 'Die Frage aller Fragen', icon: '💍', ready: true },
-    { n: 11, title: 'Für immer', sub: 'Die Hochzeit', icon: '💒' }
+    { n: 11, title: 'Für immer', sub: 'Die Hochzeit – wird geschrieben, wenn es so weit ist', icon: '💒' }
   ];
 
   App.boot = function () {
@@ -271,7 +271,7 @@
       b.className = 'chap' + (ch.ready ? '' : ' soon') + (rec ? ' done' : '');
       b.style.setProperty('--d', (i * 35) + 'ms');
       b.innerHTML = '<span class="cn">' + ch.n + '</span><span class="ci">' + ch.icon + '</span><span class="ct"><b>' + ch.title + '</b><small>' + ch.sub + '</small></span>' +
-        '<span class="cs">' + (ch.ready ? (rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : 'Spielen ▸') : 'in Arbeit') + '</span>';
+        '<span class="cs">' + (ch.ready ? (rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : 'Spielen ▸') : (ch.n === 11 ? 'bald ♥' : 'in Arbeit')) + '</span>';
       if (ch.ready) b.onclick = () => { click(); App.startChapter(ch.n); };
       else b.disabled = true;
       list.appendChild(b);
