@@ -14,11 +14,11 @@
     { n: 4, title: 'Solitude im Regen', sub: 'Händchen halten, Abenteuer im Schlamm & Café', icon: '☔', ready: true },
     { n: 5, title: 'Taco-Abend', sub: 'Mehl auf dem WG-Boden & Arm in Arm am Aussichtspunkt', icon: '🌮', ready: true },
     { n: 6, title: 'Burg Teck', sub: 'Über die Mauer, durch den Regen – und der erste Kuss', icon: '🏰', ready: true },
-    { n: 7, title: 'Der See in Italien', sub: 'Wandern mit Freunden', icon: '🏞️' },
-    { n: 8, title: 'Die Insel', sub: 'Kroatien – eine unfassbare Zeit', icon: '🏝️' },
-    { n: 9, title: 'Teenscamp', sub: 'Gemeinsam im Camp', icon: '⛺' },
-    { n: 10, title: 'Kappelberg', sub: 'Die Frage aller Fragen', icon: '💍' },
-    { n: 11, title: 'Für immer', sub: 'Die Hochzeit', icon: '💒' }
+    { n: 7, title: 'Der Luganer See', sub: 'Tretboot, Freunde & Rutschen im Aquapark Mailand', icon: '🏞️', ready: true },
+    { n: 8, title: 'Die Insel', sub: 'Kroatien – Grillen, Meer & ganz viel Nähe', icon: '🏝️', ready: true },
+    { n: 9, title: 'Teenscamp', sub: 'Highschool-Theater: Zicke, Sportler & der Prom', icon: '🎭', ready: true },
+    { n: 10, title: 'Kappelberg', sub: 'Die Frage aller Fragen', icon: '💍', ready: true },
+    { n: 11, title: 'Für immer', sub: 'Die Hochzeit – wird geschrieben, wenn es so weit ist', icon: '💒' }
   ];
 
   App.boot = function () {
@@ -271,7 +271,7 @@
       b.className = 'chap' + (ch.ready ? '' : ' soon') + (rec ? ' done' : '');
       b.style.setProperty('--d', (i * 35) + 'ms');
       b.innerHTML = '<span class="cn">' + ch.n + '</span><span class="ci">' + ch.icon + '</span><span class="ct"><b>' + ch.title + '</b><small>' + ch.sub + '</small></span>' +
-        '<span class="cs">' + (ch.ready ? (rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : 'Spielen ▸') : 'in Arbeit') + '</span>';
+        '<span class="cs">' + (ch.ready ? (rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : 'Spielen ▸') : (ch.n === 11 ? 'bald ♥' : 'in Arbeit')) + '</span>';
       if (ch.ready) b.onclick = () => { click(); App.startChapter(ch.n); };
       else b.disabled = true;
       list.appendChild(b);
