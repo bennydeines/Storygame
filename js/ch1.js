@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).ch1 = 6;
+  (Z.FILES = Z.FILES || {}).ch1 = 7;
   const B = Z.ball, C = Z.chars, F = Z.fx, R = Z.rhythm, A = Z.audio, M = Z.music;
   const COL = { him: '#6fb6ff', her: '#ff7aa8' };
   const Ch = Z.ch1 = {};
@@ -135,7 +135,7 @@
   function go(p) { S.phase = p; S.pt = 0; S.ready = [false, false]; S.readyT = 0; }
   function readyCheck(events, cb) {
     for (const e of events) if (e.act === 'act' && !S.ready[e.role]) { S.ready[e.role] = true; A.sfx.blip(e.role * 4); }
-    if (S.ready[0] && S.ready[1]) { S.readyT = (S.readyT || 0) + 1 / 60; if (S.readyT > 0.35 && !S.readyFired) { S.readyFired = true; cb(); S.readyFired = false; } }
+    if (S.ready[0] && S.ready[1]) { S.readyT = (S.readyT || 0) + (Z.app.dt || 1 / 60); if (S.readyT > 0.35 && !S.readyFired) { S.readyFired = true; cb(); S.readyFired = false; } }
   }
   function banner(text, dur) { S.banner = text; S.bannerT = dur || 2.4; S.bannerMax = S.bannerT; }
 

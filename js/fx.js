@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).fx = 6;
+  (Z.FILES = Z.FILES || {}).fx = 7;
   const F = Z.fx = {};
   Z.mkCanvas = function (w, h) {
     if (typeof document === 'undefined') return null;
@@ -160,12 +160,17 @@
     c.font = '700 30px "Segoe UI", system-ui, sans-serif'; c.fillStyle = '#e8b86a';
     c.fillText(('KAPITEL ' + num).split('').join(' '), 960, 410);
     const spread = 1 + (1 - Z.ease.out3(Math.min(1, k * 2.2))) * 0.15;
-    c.save(); c.translate(960, 510); c.scale(spread, spread);
-    c.font = 'italic 700 120px Georgia, "Palatino Linotype", serif';
-    const gr = c.createLinearGradient(0, -60, 0, 60); gr.addColorStop(0, '#fff6dc'); gr.addColorStop(1, '#e8b86a');
-    c.shadowColor = 'rgba(255,180,90,0.6)'; c.shadowBlur = 40;
-    c.fillStyle = gr; c.fillText(title, 0, 0);
-    c.restore();
+    // Titel mit Glüh-Schatten nur einmal rendern (Text-Schatten sind pro Frame teuer)
+    const spr = F.blurSprite('title:' + title, 1, 1, 0, null, () => {
+      const cv = Z.mkCanvas(1800, 300), x = cv.getContext('2d');
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.translate(900, 150);
+      x.font = 'italic 700 120px Georgia, "Palatino Linotype", serif';
+      const gr = x.createLinearGradient(0, -60, 0, 60); gr.addColorStop(0, '#fff6dc'); gr.addColorStop(1, '#e8b86a');
+      x.shadowColor = 'rgba(255,180,90,0.6)'; x.shadowBlur = 40;
+      x.fillStyle = gr; x.fillText(title, 0, 0);
+      return { cv, ox: 900, oy: 150 };
+    });
+    c.save(); c.translate(960, 510); c.scale(spread, spread); F.drawSprite(c, spr, 0, 0); c.restore();
     c.strokeStyle = '#e8b86a'; c.lineWidth = 2;
     const lw = 260 * Z.ease.out3(Math.min(1, k * 2));
     c.beginPath(); c.moveTo(960 - 40 - lw, 600); c.lineTo(960 - 40, 600); c.moveTo(960 + 40, 600); c.lineTo(960 + 40 + lw, 600); c.stroke();
@@ -218,25 +223,59 @@
   // ---------------------------------------------------------------------------
   // Nachbearbeitung
   // ---------------------------------------------------------------------------
-  let bloomCv = null, vigCv = null, vigKey = '', filterOK = null;
+  // Bloom ohne ctx.filter (der kostet pro Frame enorm viel): Verkleinern -> Helligkeit^4 per
+  // "multiply" (weiche Schwelle) -> weiter verkleinern -> bilinear hochskaliert addieren.
+  // Alles passiert auf winzigen Leinwänden; pro Frame nur zwei Vollbild-Zeichnungen.
+  let bA = null, bB = null, bC = null, vigCv = null, vigKey = '';
+  function fit(cv, w, h) { if (!cv || cv.width !== w || cv.height !== h) cv = Z.mkCanvas(w, h); return cv; }
   F.bloom = function (main, ctx, strength, q) {
     if (q < 1 || strength <= 0) return;
-    if (filterOK === null) { const t = Z.mkCanvas(2, 2); const x = t && t.getContext('2d'); if (x) { x.filter = 'blur(1px)'; filterOK = x.filter === 'blur(1px)'; } else filterOK = false; }
-    if (!filterOK) return;
-    const div = q >= 2 ? 4 : 6;
-    const bw = Math.max(1, main.width / div | 0), bh = Math.max(1, main.height / div | 0);
-    if (!bloomCv || bloomCv.width !== bw || bloomCv.height !== bh) bloomCv = Z.mkCanvas(bw, bh);
-    if (!bloomCv) return;
-    const b = bloomCv.getContext('2d');
-    b.globalCompositeOperation = 'copy';
-    b.filter = 'brightness(0.62) contrast(2.6) saturate(1.3) blur(' + Math.max(2, bw / 160) + 'px)';
-    b.drawImage(main, 0, 0, bw, bh);
-    b.filter = 'none';
+    const div = q >= 2 ? 6 : 8;
+    const w1 = Math.max(4, main.width / div | 0), h1 = Math.max(4, main.height / div | 0);
+    const w2 = Math.max(2, w1 >> 2), h2 = Math.max(2, h1 >> 2);
+    bA = fit(bA, w1, h1); bB = fit(bB, w1, h1); bC = fit(bC, w2, h2);
+    if (!bA || !bB || !bC) return;
+    const a = bA.getContext('2d'), b = bB.getContext('2d'), cc = bC.getContext('2d');
+    a.globalCompositeOperation = 'copy'; a.imageSmoothingEnabled = true; a.drawImage(main, 0, 0, w1, h1);
+    // x^2
+    b.globalCompositeOperation = 'copy'; b.drawImage(bA, 0, 0);
+    a.globalCompositeOperation = 'multiply'; a.drawImage(bB, 0, 0);
+    // x^4
+    b.drawImage(bA, 0, 0);
+    a.drawImage(bB, 0, 0);
+    // weich: noch kleiner
+    cc.globalCompositeOperation = 'copy'; cc.imageSmoothingEnabled = true; cc.drawImage(bA, 0, 0, w2, h2);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = strength;
-    ctx.drawImage(bloomCv, 0, 0, main.width, main.height);
+    ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = strength * 0.32; ctx.drawImage(bA, 0, 0, main.width, main.height);
+    ctx.globalAlpha = strength * 0.9; ctx.drawImage(bC, 0, 0, main.width, main.height);
     ctx.restore();
   };
+
+  // Einmal weichgezeichnete Sprites (statt ctx.filter in jedem Frame). draw(c) zeichnet um (0,0).
+  const blurCache = new Map();
+  let filterOK = null;
+  F.blurSprite = function (key, w, h, blur, draw, build) {
+    let e = blurCache.get(key);
+    if (e) return e;
+    if (build) { e = build(); blurCache.set(key, e); return e; }
+    if (filterOK === null) { const t = Z.mkCanvas(2, 2), x = t && t.getContext('2d'); filterOK = !!x && ('filter' in x) && (x.filter = 'blur(1px)', x.filter === 'blur(1px)'); }
+    const pad = Math.ceil(blur * 3), cv = Z.mkCanvas(w + pad * 2, h + pad * 2);
+    if (!cv) return null;
+    const c = cv.getContext('2d');
+    c.translate(w / 2 + pad, h / 2 + pad);
+    if (filterOK) {
+      // erst scharf auf Hilfsleinwand, dann einmal mit Filter kopieren
+      const tmp = Z.mkCanvas(cv.width, cv.height), tc = tmp.getContext('2d');
+      tc.translate(w / 2 + pad, h / 2 + pad); draw(tc);
+      c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'blur(' + blur + 'px)'; c.drawImage(tmp, 0, 0); c.filter = 'none';
+    } else draw(c);
+    e = { cv, ox: w / 2 + pad, oy: h / 2 + pad };
+    blurCache.set(key, e);
+    return e;
+  };
+  F.drawSprite = function (c, e, x, y) { if (e) c.drawImage(e.cv, x - e.ox, y - e.oy); };
+
   F.vignette = function (ctx, w, h, k) {
     const key = w + 'x' + h;
     if (vigKey !== key) {

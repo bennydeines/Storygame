@@ -5,7 +5,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).ch5 = 6;
+  (Z.FILES = Z.FILES || {}).ch5 = 7;
   const T = Z.taco, H = Z.hill, D = Z.date, C = Z.chars, F = Z.fx, A = Z.audio, M = Z.music;
   const COL = { him: '#6fb6ff', her: '#ff7aa8' };
   const Ch = Z.ch5 = {};
@@ -248,7 +248,7 @@
   const FLOUR_AFTER = () => [
     { who: 'her', text: 'Fertig! Fast alles. Ich hab bestimmt Mehl im Gesicht, oder?', expr: 'happy' },
     { who: 'him', text: 'Ein bisschen. Steht dir.', expr: 'shy' },
-    S.stats.hits ? { who: 'her', text: 'Dir übrigens auch.', expr: 'grin' } : { who: 'her', text: 'Never let them know your next move.', expr: 'grin' },
+    S.stats.hits ? { who: 'her', text: 'Dir übrigens auch.', expr: 'grin' } : { who: 'her', text: 'Wer zuletzt lacht …', expr: 'grin' },
     { who: 'him', text: 'Okay, weiterkochen. Diesmal mit weniger Mehl auf dem Boden.', expr: 'laugh' }
   ];
   const EAT = () => [

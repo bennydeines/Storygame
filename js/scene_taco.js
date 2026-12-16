@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).scene_taco = 6;
+  (Z.FILES = Z.FILES || {}).scene_taco = 7;
   const T = Z.taco = {};
   const cache = {};
   T.TOP = 760; T.FLOOR = 950;

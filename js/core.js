@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ = g.WZ || {};
-  (Z.FILES = Z.FILES || {}).core = 6;
+  (Z.FILES = Z.FILES || {}).core = 7;
   Z.VW = 1920; Z.VH = 1080;
 
   Z.clamp = (v, a, b) => v < a ? a : v > b ? b : v;

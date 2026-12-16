@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).rhythm = 6;
+  (Z.FILES = Z.FILES || {}).rhythm = 7;
   const R = Z.rhythm = {};
   R.LANES = ['left', 'down', 'up', 'right'];
   R.WIN = [{ p: 0.1, g: 0.2 }, { p: 0.075, g: 0.155 }, { p: 0.055, g: 0.12 }];
@@ -70,6 +70,17 @@
     c.restore();
   };
 
+  // Notenpfeile mit Glühen einmal vorrendern und danach nur noch kopieren
+  R.arrowFast = function (c, x, y, s, act, fill, stroke, glow) {
+    const key = 'arr:' + act + s + fill + stroke + glow;
+    const spr = Z.fx.blurSprite(key, 0, 0, 0, null, () => {
+      const half = Math.ceil(s * 1.4), cv = Z.mkCanvas(half * 2, half * 2);
+      R.arrow(cv.getContext('2d'), half, half, s, act, fill, stroke, glow);
+      return { cv, ox: half, oy: half };
+    });
+    Z.fx.drawSprite(c, spr, x, y);
+  };
+
   R.drawHighway = function (c, o) {
     const { x, w, top, hit, notes, now, speed, color, flash, keys, title, combo, alpha } = o;
     const lw = w / 4, bottom = hit + 80;
@@ -83,6 +94,18 @@
     const lg = c.createLinearGradient(x, 0, x + w, 0);
     lg.addColorStop(0, Z.rgba(color, 0)); lg.addColorStop(0.5, Z.rgba(color, 0.9)); lg.addColorStop(1, Z.rgba(color, 0));
     c.fillStyle = lg; c.fillRect(x, hit - 2, w, 4);
+    // Lichtstrahl bei Treffern
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const f = flash[i] || 0; if (f < 0.4) continue;
+      const k = (f - 0.4) / 0.6, bx = x + lw * (i + 0.5);
+      const bg = c.createLinearGradient(0, hit, 0, top + 40);
+      bg.addColorStop(0, Z.rgba(color, 0.55 * k)); bg.addColorStop(1, Z.rgba(color, 0));
+      c.fillStyle = bg; c.fillRect(bx - lw * 0.42 * (0.6 + 0.4 * k), top + 40, lw * 0.84 * (0.6 + 0.4 * k), hit - top - 40);
+      c.globalAlpha = k; c.strokeStyle = '#fff'; c.lineWidth = 4 * k;
+      c.beginPath(); c.arc(bx, hit, 40 + (1 - k) * 50, 0, 6.283); c.stroke(); c.globalAlpha = 1;
+    }
+    c.restore();
     for (let i = 0; i < 4; i++) {
       const cx = x + lw * (i + 0.5), f = flash[i] || 0;
       R.arrow(c, cx, hit, 58 + f * 14, R.LANES[i], f > 0 ? Z.rgba(color, 0.5 + f * 0.5) : 'rgba(255,255,255,0.06)', f > 0 ? '#fff' : 'rgba(255,255,255,0.45)', f > 0 ? color : null);
@@ -102,7 +125,7 @@
       const tg = c.createLinearGradient(0, y - 70, 0, y);
       tg.addColorStop(0, Z.rgba(col, 0)); tg.addColorStop(1, Z.rgba(col, 0.35));
       c.fillStyle = tg; c.fillRect(cx - 14, y - 70, 28, 70);
-      R.arrow(c, cx, y, 56, R.LANES[n.lane], miss ? '#555' : col, miss ? '#333' : '#fff', miss ? null : col);
+      R.arrowFast(c, cx, y, 56, R.LANES[n.lane], miss ? '#555' : col, miss ? '#333' : '#fff', miss ? null : col);
     }
     c.restore();
     c.globalAlpha = alpha === undefined ? 1 : alpha;
@@ -142,7 +165,7 @@
         const miss = n.res === 'miss';
         const icon = n.kind === 'spin' ? 'spin' : n.kind === 'dip' ? 'act' : n.act;
         c.globalAlpha = miss ? 0.3 : 1;
-        R.arrow(c, nx, ry, n.kind === 'step' ? 60 : 72, icon, miss ? '#555' : row.color, '#fff', miss ? null : row.color);
+        R.arrowFast(c, nx, ry, n.kind === 'step' ? 60 : 72, icon, miss ? '#555' : row.color, '#fff', miss ? null : row.color);
         c.globalAlpha = 1;
       }
     });

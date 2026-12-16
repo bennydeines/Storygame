@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).music = 6;
+  (Z.FILES = Z.FILES || {}).music = 7;
   const M = Z.music = {};
   const INST = { gitarre: 'guitar', keyboard: 'epiano', bass: 'bass' };
   M.leadInst = id => INST[id] || 'guitar';
