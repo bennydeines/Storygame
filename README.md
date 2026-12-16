@@ -14,6 +14,10 @@ Ein Koop-Spiel für zwei an **einem** PC über unsere gemeinsame Geschichte. Es 
    Danach nachts hoch auf die Uhlandshöhe: unter dem Aussichtspunkt das erste Mal Arm in Arm – und ein Kuss auf ihren Kopf.
 6. **Burg Teck** – Nach der Gemeinde ein Ausflug zur Burg: Schlachtplan schmieden, gemeinsam über die Mauer klettern (mit Räuberleiter),
    im strömenden Regen zum Auto rennen – und dort: „Wollen wir zusammen sein?“ und der erste Kuss.
+7. **Der Luganer See** – Im Takt Tretboot fahren zwischen Bojen, Schwänen und Fähren, dann im Aquapark Mailand zu zweit im Doppelreifen durch die Röhre.
+8. **Die Insel** – Kroatien: Grillabend auf der Terrasse (sechs Grillplätze, zwei Zangen) und ein offenes Gespräch im flachen Meer bei Sonnenuntergang.
+9. **Teenscamp** – Das Highschool-Theater: Zicke und Sportler, Promposal-Battle gegen Chad, und der Bühnenkuss, bei dem alle „KÜSSEN!“ rufen.
+10. **Kappelberg** – Der Antrag: Ringschachtel und Nervosität vor der Detektivin verstecken, oben die Frage, Freudensprünge, danach Anstoßen mit Lukas & Jenny.
 
 ## Steuerung
 | | Er | Sie |

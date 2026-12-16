@@ -37,20 +37,20 @@
     });
   }
   const STARS = (() => { const r = Z.rng(99), s = []; for (let i = 0; i < 160; i++) s.push([r() * 1920, r() * 560, 0.6 + r() * 1.6, r() * 6]); return s; })();
-  // Himmel + Sonnenhalo ändern sich langsam: halbe Auflösung, nur bei Änderung neu rendern
+  // Himmel + Sonnenhalo ändern sich langsam: in eigenen Canvas, nur bei Änderung neu rendern
   const skyC = { cv: null, key: '' };
   // Wolken ziehen nur wenige px/s: mit eingebacken, Neuaufbau alle 0,2 s
   function skyBase(p, sunX, sunY, t) {
     const qp = Math.round(p * 80) / 80, qx = Math.round(sunX / 6) * 6, qy = Math.round(sunY / 6) * 6, qt = Math.floor(t * 5) / 5, key = qp + '|' + qx + '|' + qy + '|' + qt;
     if (skyC.key === key && skyC.cv) return skyC.cv;
-    if (!skyC.cv) skyC.cv = Z.mkCanvas(960, 540);
+    if (!skyC.cv) skyC.cv = Z.mkCanvas(1920, 760);
     if (!skyC.cv) return null;
     const c = skyC.cv.getContext('2d');
-    c.setTransform(0.5, 0, 0, 0.5, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     const [a, b, d] = KP.skyCols(qp);
     const gr = c.createLinearGradient(0, 0, 0, 760);
     gr.addColorStop(0, a); gr.addColorStop(0.55, b); gr.addColorStop(1, d);
-    c.fillStyle = gr; c.fillRect(0, 0, 1920, 1080);
+    c.fillStyle = gr; c.fillRect(0, 0, 1920, 760);
     if (qy < 1000) {
       c.globalCompositeOperation = 'lighter';
       const sg = c.createRadialGradient(qx, qy, 8, qx, qy, 620);
@@ -74,10 +74,11 @@
     skyC.key = key;
     return skyC.cv;
   }
-  KP.drawSky = function (c, p, sunX, sunY, t) {
+  KP.drawSky = function (c, p, sunX, sunY, t, maxY) {
+    maxY = maxY || 1080;
     const base = skyBase(p, sunX, sunY, t);
-    if (base) c.drawImage(base, 0, 0, 1920, 1080);
-    else { c.fillStyle = KP.skyCols(p)[1]; c.fillRect(0, 0, 1920, 1080); }
+    if (base) { const h = Math.min(760, maxY); c.drawImage(base, 0, 0, 1920, h, 0, 0, 1920, h); if (maxY > 760) { c.fillStyle = KP.skyCols(p)[2]; c.fillRect(0, 760, 1920, maxY - 760); } }
+    else { c.fillStyle = KP.skyCols(p)[1]; c.fillRect(0, 0, 1920, maxY); }
     // Sterne
     if (p > 1.2) {
       const k = Z.clamp((p - 1.2) / 0.5, 0, 1);

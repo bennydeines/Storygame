@@ -560,8 +560,8 @@
   function drawWalk(c) {
     const W = S.walk, cx = W.camX, cy = W.camY, p = S.sky, prog = W.x / WL;
     const sunX = 1620 - prog * 200, sunY = 250 + prog * 260;
-    KP.drawSky(c, p, sunX, sunY, S.t);
     const drift = -(cy - (gY(960) - 760)) * 0.08;
+    KP.drawSky(c, p, sunX, sunY, S.t, S.pan ? Z.clamp(612 + Math.floor(drift), 0, 1080) : 1080); // Panorama ist ab Zeile 352 deckend
     if (S.pan) { const pw = S.pan.w, x0 = -((cx * 0.05) % pw); for (let x = x0 - pw; x < 1920; x += pw) c.drawImage(S.pan.day, x, 260 + drift); }
     if (S.vine) { const vw = S.vine.w, x0 = -((cx * 0.22) % vw); for (let x = x0 - vw; x < 1920; x += vw) c.drawImage(S.vine.cv, x, 470 + drift * 2.5); }
     // goldener Dunst
@@ -616,7 +616,7 @@
     // Sonnenlicht
     c.save(); c.globalCompositeOperation = 'lighter';
     const lg = c.createRadialGradient(sunX, sunY, 40, sunX, sunY, 620); lg.addColorStop(0, Z.rgba('#ffa050', 0.26)); lg.addColorStop(1, 'rgba(255,120,60,0)');
-    c.fillStyle = lg; c.fillRect(sunX - 620, Math.max(0, sunY - 620), 920, 1240); c.restore();
+    c.fillStyle = lg; c.fillRect(sunX - 620, Math.max(0, sunY - 620), 1240, 1240); c.restore();
     F.drawMotes(c, S.t, 0.6, '#ffe2b0');
   }
   function drawTells(c) {
@@ -644,24 +644,25 @@
     c.restore();
   }
   // Panorama-Ausschnitt für den Aussichtspunkt einmalig skaliert vorrendern
-  const TP_Y = 170, TP_H = 775;
+  // Zeilen 292..684 des skalierten Panoramas: darüber leer, darunter vom Vordergrund (ab y 854) verdeckt
+  const TP_Y = 170 + 292, TP_H = 684 - 292;
   function topPan() {
     if (S.topPan !== undefined) return S.topPan;
     S.topPan = null;
     if (!S.pan) return null;
     const day = Z.mkCanvas(1920, TP_H), night = Z.mkCanvas(1920, TP_H);
     if (!day || !night) return null;
-    const put = (cx, img, alpha, op) => { cx.save(); cx.globalAlpha = alpha; cx.globalCompositeOperation = op || 'source-over'; cx.translate(-760, 0); cx.scale(1.25, 1.25); cx.drawImage(img, 0, 0); cx.restore(); };
+    const put = (cx, img, alpha, op) => { cx.save(); cx.globalAlpha = alpha; cx.globalCompositeOperation = op || 'source-over'; cx.translate(-760, -292); cx.scale(1.25, 1.25); cx.drawImage(img, 0, 0); cx.restore(); };
     const d = day.getContext('2d'); put(d, S.pan.day, 1);
     const n = night.getContext('2d'); put(n, S.pan.day, 1); put(n, S.pan.night, 1);
-    n.save(); n.globalCompositeOperation = 'source-atop'; n.fillStyle = 'rgba(30,20,70,0.3)'; n.fillRect(0, 440 - TP_Y, 1920, 460); n.restore();
+    n.save(); n.globalCompositeOperation = 'source-atop'; n.fillStyle = 'rgba(30,20,70,0.3)'; n.fillRect(0, 0, 1920, TP_H); n.restore();
     put(n, S.pan.night, 0.8, 'lighter');
     return (S.topPan = { day, night });
   }
   function drawTop(c) {
     const p = S.sky;
-    KP.drawSky(c, p, 1320, 410 + (p - 1.05) * 420, S.t);
     const tp = topPan();
+    KP.drawSky(c, p, 1320, 410 + (p - 1.05) * 420, S.t, tp ? 612 : 1080); // ab y 612 deckt das Panorama
     if (tp) {
       // vorgerenderter Ausschnitt (Tag + fertig gemischte Nacht), statt 3× skaliert pro Frame
       const nk = Z.clamp((p - 1.05) / 0.3, 0, 1);
@@ -671,14 +672,17 @@
     // Luftperspektive: Dunst über dem Tal, nach oben heller
     const hz = c.createLinearGradient(0, 430, 0, 880);
     hz.addColorStop(0, Z.rgba(KP.skyCols(p)[2], 0.55)); hz.addColorStop(0.45, Z.rgba(KP.skyCols(p)[1], 0.28)); hz.addColorStop(1, 'rgba(40,20,60,0.18)');
-    c.fillStyle = hz; c.fillRect(0, 430, 1920, 450);
+    c.fillStyle = hz; c.fillRect(0, 430, 1920, 424);
     KP.drawFireworks(c, S.fw, S.t);
     if (S.fw.flash > 0) { c.fillStyle = 'rgba(255,220,240,' + S.fw.flash * 0.08 + ')'; c.fillRect(0, 0, 1920, 1080); }
     if (S.top) c.drawImage(S.top.cv, 0, 0);
     // Abendlicht auf der Szene
-    c.save(); c.globalCompositeOperation = 'lighter';
-    const lg = c.createRadialGradient(1320, 600, 30, 1320, 600, 1200); lg.addColorStop(0, Z.rgba('#ff9050', Math.max(0, 0.25 - (p - 1.05))) ); lg.addColorStop(1, 'rgba(255,110,60,0)');
-    c.fillStyle = lg; c.fillRect(0, 0, 1920, 1080); c.restore();
+    const la = 0.25 - (p - 1.05);
+    if (la > 0.01) {
+      c.save(); c.globalCompositeOperation = 'lighter';
+      const lg = c.createRadialGradient(1320, 600, 30, 1320, 600, 820); lg.addColorStop(0, Z.rgba('#ff9050', Math.min(0.3, la))); lg.addColorStop(1, 'rgba(255,110,60,0)');
+      c.fillStyle = lg; c.fillRect(500, 0, 1420, 1080); c.restore();
+    }
     const list = [S.him, S.her].sort((a, b) => a.y - b.y);
     for (const ch of list) C.draw(c, ch, { time: S.t });
     // Ringschachtel
