@@ -102,7 +102,7 @@
     c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(480, top - 28, 310, 3);
     if (st.dough !== undefined) {
       const k = st.dough, squish = st.doughSquish || 0;
-      const w = 70 + k * 70 + squish * 20, h = 46 - k * 24 - squish * 8;
+      const str = st.stretch || 0, w = 70 + k * 70 + squish * 20 + str * 150, h = 46 - k * 24 - squish * 8 - str * 14;
       c.fillStyle = '#f2e2c0'; c.beginPath(); c.ellipse(560, top - 30 - h * 0.5, w / 2, Math.max(8, h / 2), 0, 0, 6.283); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(548, top - 36 - h * 0.6, w / 5, 4, -0.2, 0, 6.283); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.55)'; for (let i = 0; i < 10; i++) c.fillRect(500 + i * 13, top - 32, 3, 2);

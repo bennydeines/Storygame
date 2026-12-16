@@ -267,36 +267,84 @@
     Object.assign(her, { x: 1270, y: 790, turn: -0.45 }); C.setPose(her, 'sit'); C.snap(her);
     Object.assign(waitress, { x: 960, y: 1010, s: 1.12, turn: -0.2 }); C.setPose(waitress, 'idle'); C.snap(waitress);
     S.plates = [1, 1]; S.cups = [1, 1];
-    S.spice = { v: [0, 0], over: [0, 0], sipCd: [0, 0], biteCd: [0, 0], left: 35, need: 14 };
+    // Hitzewellen: jede Gabel schickt eine Welle zum Thermometer. Schluck im richtigen Moment löscht sie.
+    S.spice = { v: [0, 0], over: [0, 0], biteCd: [0, 0], sipCd: [0, 0], left: 40, need: 12, waves: [[], []], cups: [CUP, CUP], next: [nextFork(), nextFork()], hot: [0, 0], refill: 14, kick: 0 };
   }
+  const CUP = 7, ZONE0 = 0.8, ZONE1 = 0.98, PERF0 = 0.86, PERF1 = 0.95;
+  function nextFork() { return Math.random() < 0.28 ? 'chili' : 'pasta'; }
   const EATP = { him: { aR1: 0.55, aR2: 0.75 }, her: { aL1: -0.55, aL2: -0.75 } };
   const BITEP = { him: { aR1: 0.2, aR2: 2.95 }, her: { aL1: -0.2, aL2: -2.95 } };
   const SIPP = { him: { aL1: -0.3, aL2: -2.7 }, her: { aR1: 0.3, aR2: 2.7 } };
+  const GIVEP = { him: { aL1: -1.4, aL2: -1.5 }, her: { aR1: 1.4, aR2: 1.5 } };
+  function spiceX(r) { return r ? 1700 : 220; }
   function updateSpice(dt, events) {
     const sp = S.spice, chars = [S.him, S.her], keys = ['him', 'her'];
-    sp.left -= dt;
+    sp.left -= dt; sp.kick = Math.max(0, sp.kick - dt * 3);
+    sp.refill -= dt;
+    if (sp.refill <= 0) { sp.refill = 14; for (let r = 0; r < 2; r++) sp.cups[r] = Math.min(CUP, sp.cups[r] + 3); F.float(960, 520, 'Nachschenken ☕', '#ffe9c6', 38, 1.2); A.sfx.pickup(); }
     for (const e of events) {
-      const r = e.role, ch = chars[r];
+      const r = e.role, ch = chars[r], o = 1 - r;
+      if (e.act === 'up' && sp.cups[r] >= 2 && sp.cups[o] < CUP) {
+        // Cappuccino teilen – rettet einen japsenden Partner sofort
+        const n = Math.min(2, CUP - sp.cups[o]);
+        sp.cups[r] -= n; sp.cups[o] += n; S.stats.shared = (S.stats.shared || 0) + 1;
+        C.setPose(ch, 'sit', GIVEP[keys[r]]); ch.biteT = 0.5; C.bounce(ch, 0.6);
+        const [hx, hy] = C.headWorld(chars[o]);
+        if (sp.over[o] > 0) { sp.over[o] = Math.min(sp.over[o], 0.25); sp.v[o] = Math.max(0, sp.v[o] - 0.35); F.float(hx, hy - 80, 'Gerettet! ♥', '#ff9ac0', 42, 1); A.sfx.heart(); }
+        else { F.float(hx, hy - 80, '+' + n + ' Schluck ♥', '#ffd0e0', 32, 0.9); A.sfx.sparkle(); }
+        F.burst((chars[0].x + chars[1].x) / 2, 600, 10, { k: 1, s: 10, c: '#ff7aa8', sp: 160, up: 60, life: 0.9 });
+        continue;
+      }
       if (sp.over[r] > 0) continue;
       if (e.act === 'act' && S.plates[r] > 0.001 && sp.biteCd[r] <= 0) {
-        sp.biteCd[r] = 0.28;
+        const kind = sp.next[r]; sp.next[r] = nextFork();
+        sp.biteCd[r] = 0.38;
         S.stats.bites[r]++; S.plates[r] = Math.max(0, 1 - S.stats.bites[r] / sp.need);
-        sp.v[r] += 0.16 + Math.random() * 0.05; A.sfx.slurp();
+        if (kind === 'chili') S.stats.chili = (S.stats.chili || 0) + 1;
+        sp.waves[r].push({ p: 0, str: kind === 'chili' ? 0.42 : 0.2, chili: kind === 'chili' });
+        A.sfx.slurp(); C.bounce(ch, 0.5);
         C.setPose(ch, 'sit', BITEP[keys[r]]); ch.biteT = 0.35;
-        if (sp.v[r] >= 1) {
-          sp.over[r] = 1.6; sp.v[r] = 0.55; S.stats.over[r]++; A.sfx.sizzle();
-          C.express(ch, 'ouch', 1.6);
-          const [hx, hy] = C.headWorld(ch);
-          F.float(hx, hy - 60, 'SCHARF!!', '#ff5a3a', 52, 1.1);
-        }
       } else if (e.act === 'down' && sp.sipCd[r] <= 0) {
-        sp.v[r] = Math.max(0, sp.v[r] - 0.3); sp.sipCd[r] = 0.7; S.cups[r] = Math.max(0.15, S.cups[r] - 0.12); A.sfx.sip();
-        C.setPose(ch, 'sit', SIPP[keys[r]]); ch.biteT = 0.45; C.express(ch, 'calm', 0.6);
+        sp.sipCd[r] = 0.3;
+        if (sp.cups[r] <= 0) { const [hx, hy] = C.headWorld(ch); F.float(hx, hy - 70, 'Tasse leer!', '#c8b8c0', 30, 0.7); A.sfx.miss(); continue; }
+        sp.cups[r]--; A.sfx.sip();
+        C.setPose(ch, 'sit', SIPP[keys[r]]); ch.biteT = 0.45;
+        // vorderste Welle in der Zone löschen
+        let best = -1;
+        sp.waves[r].forEach((w, i) => { if (w.p >= ZONE0 && w.p <= ZONE1 && (best < 0 || w.p > sp.waves[r][best].p)) best = i; });
+        const lx = spiceX(r) - 75;
+        const [fhx, fhy] = C.headWorld(ch);
+        if (best >= 0) {
+          const w = sp.waves[r][best], perf = w.p >= PERF0 && w.p <= PERF1;
+          sp.waves[r].splice(best, 1);
+          if (perf) sp.v[r] = Math.max(0, sp.v[r] - 0.06);
+          S.stats.ext = (S.stats.ext || 0) + 1;
+          F.float(fhx, fhy - 90, perf ? 'Perfekt gelöscht!' : 'Gelöscht!', perf ? '#ffe28a' : '#cfe8ff', perf ? 38 : 32, 0.7);
+          F.burst(lx, waveY(ZONE1 - 0.08), 12, { k: 0, s: 8, s1: 22, c: 'rgba(240,230,220,0.8)', sp: 160, up: 60, life: 0.6, drag: 2 });
+          C.express(ch, 'calm', 0.6);
+        } else { sp.v[r] = Math.max(0, sp.v[r] - 0.05); F.float(fhx, fhy - 90, 'Schlürf … (zu früh)', '#c8b8c0', 28, 0.6); }
       }
     }
     chars.forEach((ch, r) => {
-      sp.v[r] = Math.max(0, sp.v[r] - dt * 0.05);
-      sp.sipCd[r] = Math.max(0, sp.sipCd[r] - dt); sp.biteCd[r] = Math.max(0, sp.biteCd[r] - dt);
+      sp.v[r] = Math.max(0, sp.v[r] - dt * 0.04);
+      sp.biteCd[r] = Math.max(0, sp.biteCd[r] - dt); sp.sipCd[r] = Math.max(0, sp.sipCd[r] - dt);
+      sp.hot[r] = Math.max(0, sp.hot[r] - dt * 3);
+      for (let i = sp.waves[r].length - 1; i >= 0; i--) {
+        const w = sp.waves[r][i];
+        w.p += dt / 1.45;
+        if (w.p >= 1) {
+          sp.waves[r].splice(i, 1);
+          sp.v[r] += w.str; sp.hot[r] = 1; A.sfx.sizzle();
+          const [hx, hy] = C.headWorld(ch);
+          F.burst(hx, hy - 30, w.chili ? 14 : 6, { k: 0, s: 6, s1: 14, c: w.chili ? '#ff5a3a' : '#ffa060', sp: 180, up: 80, life: 0.6, add: true });
+          if (sp.v[r] >= 1 && sp.over[r] <= 0) {
+            sp.over[r] = 1.8; sp.v[r] = 0.55; S.stats.over[r]++; sp.kick = 1;
+            C.express(ch, 'ouch', 1.8); C.bounce(ch, 1);
+            F.float(hx, hy - 60, 'SCHARF!!', '#ff5a3a', 56, 1.1);
+            F.float(960, 420, (r ? sv().him.name : sv().her.name) + ': ' + Z.keyLabels(1 - r).up + ' = Cappuccino rüberschieben!', r ? COL.him : COL.her, 30, 1.6);
+          }
+        }
+      }
       if (sp.over[r] > 0) {
         sp.over[r] -= dt;
         const [hx, hy] = C.headWorld(ch);
@@ -304,12 +352,16 @@
         C.setPose(ch, 'sit', r ? { aL1: -0.9, aL2: -2.2, aR1: 0.6, aR2: 1.9 } : { aR1: 0.9, aR2: 2.2, aL1: -0.6, aL2: -1.9 });
       } else if (ch.biteT > 0) { ch.biteT -= dt; if (ch.biteT <= 0) C.setPose(ch, 'sit', EATP[keys[r]]); }
       else C.setPose(ch, 'sit', EATP[keys[r]]);
+      S.cups[r] = Math.max(0.15, sp.cups[r] / CUP);
+      if (sp.over[r] <= 0 && ch.exprT <= 0) ch.expr = sp.v[r] > 0.7 ? 'worried' : 'happy';
     });
-    if (sp.left <= 0 || (S.plates[0] <= 0.001 && S.plates[1] <= 0.001)) {
+    if (sp.left <= 0 || (S.plates[0] <= 0.001 && S.plates[1] <= 0.001 && !sp.waves[0].length && !sp.waves[1].length)) {
       chars.forEach((ch, r) => C.setPose(ch, 'sit', EATP[keys[r]]));
+      if (S.plates[0] <= 0.001 && S.plates[1] <= 0.001) { banner('Aufgegessen! 🍝', 1.6); A.sfx.sparkle(); }
       go('talk'); S.dlg = { lines: TALK(), i: -1, chars: 0, t: 0 }; S.letter = 0;
     }
   }
+  function waveY(p) { return 480 - p * 280; }
 
   // ---------------------------------------------------------------------------
   Ch.update = function (dt, events) {
@@ -496,6 +548,12 @@
     for (let k = -1; k < 6; k++) { const x = ((k * 520 - cx * 1.3) % 3120 + 3120) % 3120 - 300; F.drawSprite(c, fern, x + 60, 1070); }
   }
   function drawCafe(c) {
+    const kk = S.spice && sv().shake ? S.spice.kick : 0;
+    if (kk > 0) { c.save(); c.translate(Math.sin(S.t * 70) * 10 * kk, Math.cos(S.t * 55) * 6 * kk); }
+    drawCafeInner(c);
+    if (kk > 0) c.restore();
+  }
+  function drawCafeInner(c) {
     if (S.cafeBg) c.drawImage(S.cafeBg, 0, 0);
     R.windowDrops(c, S.t, 520, 120, 880, 460);
     const fk = S.fallK || 0;
@@ -552,8 +610,8 @@
       [s.her.name, COL.her, 'Über Baumstämme müsst ihr springen (' + ks.up + '). Und der Regen? Wird stärker. Natürlich.', ks.up]
     ], S.ready, names, cols, keys);
     if (S.phase === 'readyC') F.readyPanel(c, 'Pasta Arrabbiata', [
-      [s.him.name, COL.him, kh.act + ' = essen. Aber Vorsicht, scharf! Wird\'s zu heiß: ' + kh.down + ' = Schluck Cappuccino.', kh.act + '  ' + kh.down],
-      [s.her.name, COL.her, ks.act + ' = essen, ' + ks.down + ' = Cappuccino. Wer überhitzt, muss kurz japsen 🔥', ks.act + '  ' + ks.down]
+      [s.him.name, COL.him, kh.act + ' = Gabel essen. Jede Gabel schickt eine Hitzewelle hoch – ' + kh.down + ' schlucken, wenn sie in der blauen Zone ist, löscht sie! Peperoncino brennt doppelt.', kh.act + '  ' + kh.down + '  ' + kh.up],
+      [s.her.name, COL.her, 'Genauso. Tasse leer oder der andere japst? ' + ks.up + ' schiebt zwei Schluck Cappuccino rüber – das rettet sofort ♥', ks.act + '  ' + ks.down + '  ' + ks.up]
     ], S.ready, names, cols, keys);
     F.fade(c, Math.max(S.fade, S.fadeTo || 0));
     const cine = ['title', 'narr', 'ask', 'answer', 'hands', 'adventure', 'arrive', 'talk', 'fall'].includes(S.phase);
@@ -620,27 +678,59 @@
       c.restore();
     });
   }
+  function flame(c, x, y, s, chili) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.fillStyle = chili ? '#e0241a' : '#ff8a3a';
+    c.beginPath(); c.moveTo(0, -26); c.bezierCurveTo(14, -10, 16, 4, 12, 12); c.quadraticCurveTo(0, 22, -12, 12); c.bezierCurveTo(-16, 4, -10, -8, 0, -26); c.fill();
+    c.fillStyle = chili ? '#ff9a5a' : '#ffd27a';
+    c.beginPath(); c.moveTo(0, -8); c.bezierCurveTo(7, 0, 8, 6, 5, 11); c.quadraticCurveTo(0, 15, -5, 11); c.bezierCurveTo(-8, 6, -6, 0, 0, -8); c.fill();
+    c.restore();
+  }
+  function forkIcon(c, x, y, chili) {
+    c.save(); c.translate(x, y);
+    c.fillStyle = '#e9b860'; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(-10 + i * 7, 2, 4, 12, 0.2, 0, 6.283); c.fill(); }
+    c.fillStyle = '#c8301e'; c.beginPath(); c.ellipse(0, -4, 14, 6, 0, 0, 6.283); c.fill();
+    if (chili) { c.fillStyle = '#e0241a'; c.beginPath(); c.moveTo(-14, -14); c.quadraticCurveTo(6, -22, 16, -8); c.quadraticCurveTo(4, -12, -14, -10); c.fill(); c.fillStyle = '#3f8a2a'; c.fillRect(-18, -16, 6, 4); }
+    c.restore();
+  }
   function drawSpiceUI(c, kh, ks) {
     const sp = S.spice;
     c.save();
     panel(c, 760, 26, 400, 70);
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 18px "Segoe UI", sans-serif'; c.fillStyle = '#ffe9c6'; c.fillText('PASTA ARRABBIATA', 960, 48);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 18px "Segoe UI", sans-serif'; c.fillStyle = '#ffe9c6'; c.fillText('PASTA ARRABBIATA · ' + Math.max(0, Math.ceil(sp.left)) + ' s', 960, 48);
     c.fillStyle = 'rgba(255,255,255,0.15)'; F.roundRect(c, 790, 66, 340, 12, 6); c.fill();
-    c.fillStyle = '#ff7a4a'; F.roundRect(c, 790, 66, Math.max(12, 340 * Math.max(0, sp.left) / 35), 12, 6); c.fill();
+    c.fillStyle = '#ff7a4a'; F.roundRect(c, 790, 66, Math.max(12, 340 * Math.max(0, sp.left) / 40), 12, 6); c.fill();
     [[0, 220, COL.him, kh, sv().him.name], [1, 1700, COL.her, ks, sv().her.name]].forEach(([r, x, col, kl, name]) => {
-      panel(c, x - 150, 120, 300, 420);
-      c.font = '800 22px "Segoe UI", sans-serif'; c.fillStyle = col; c.fillText(name.toUpperCase(), x, 152);
+      c.fillStyle = 'rgba(18,6,12,0.88)'; F.roundRect(c, x - 170, 110, 340, 560, 22); c.fill();
+      c.strokeStyle = Z.rgba(col, 0.5); c.lineWidth = 2; c.stroke();
+      c.font = '800 22px "Segoe UI", sans-serif'; c.fillStyle = col; c.fillText(name.toUpperCase(), x, 140);
+      // Wellen-Bahn
+      const lx = x - 75, z0 = waveY(ZONE0), z1 = waveY(ZONE1), p0 = waveY(PERF0), p1 = waveY(PERF1);
+      c.fillStyle = 'rgba(255,140,80,0.12)'; F.roundRect(c, lx - 30, waveY(1) - 14, 60, waveY(0) - waveY(1) + 34, 30); c.fill();
+      c.fillStyle = 'rgba(140,210,255,0.22)'; c.fillRect(lx - 30, z1, 60, z0 - z1);
+      c.fillStyle = 'rgba(140,210,255,0.45)'; c.fillRect(lx - 30, p1, 60, p0 - p1);
+      c.strokeStyle = 'rgba(200,235,255,0.9)'; c.lineWidth = 2; c.strokeRect(lx - 30, z1, 60, z0 - z1);
+      c.font = '800 14px "Segoe UI", sans-serif'; c.fillStyle = '#cfe8ff'; c.fillText('SCHLUCK!', lx, z1 - 14);
+      for (const w of sp.waves[r]) { const inZ = w.p >= ZONE0 && w.p <= ZONE1; flame(c, lx, waveY(w.p), (w.chili ? 1.45 : 1.1) * (inZ ? 1 + 0.12 * Math.sin(S.t * 30) : 1), w.chili); }
       // Thermometer
-      const tx = x, ty0 = 190, th = 230;
+      const tx = x + 60, ty0 = 185, th = 270;
       c.fillStyle = 'rgba(255,255,255,0.12)'; F.roundRect(c, tx - 18, ty0, 36, th, 18); c.fill();
       const v = Z.clamp(sp.v[r], 0, 1);
       const gr = c.createLinearGradient(0, ty0 + th, 0, ty0); gr.addColorStop(0, '#ffd27a'); gr.addColorStop(0.6, '#ff7a3a'); gr.addColorStop(1, '#e0241a');
       c.fillStyle = gr; F.roundRect(c, tx - 14, ty0 + th - th * v, 28, Math.max(10, th * v), 14); c.fill();
+      if (sp.hot[r] > 0) { c.globalAlpha = sp.hot[r]; c.strokeStyle = '#fff'; c.lineWidth = 4; F.roundRect(c, tx - 20, ty0 - 2, 40, th + 4, 20); c.stroke(); c.globalAlpha = 1; }
       c.beginPath(); c.arc(tx, ty0 + th + 18, 28, 0, 6.283); c.fillStyle = v > 0.7 ? '#e0241a' : '#ff9a4a'; c.fill();
       c.font = '26px "Segoe UI Emoji", sans-serif'; c.fillText(sp.over[r] > 0 ? '🥵' : v > 0.7 ? '🌶️' : '😋', tx, ty0 + th + 18);
-      c.font = '700 20px "Segoe UI", sans-serif'; c.fillStyle = '#fff';
-      c.fillText(kl.act + ' essen · ' + kl.down + ' Cappuccino', x, 515);
-      c.fillText(S.stats.bites[r] + ' / ' + sp.need + ' Gabeln', x, 488);
+      // nächste Gabel + Tasse
+      c.font = '700 15px "Segoe UI", sans-serif'; c.fillStyle = '#ffe9c6'; c.fillText('NÄCHSTE GABEL', x - 75, 540);
+      forkIcon(c, x - 75, 574, sp.next[r] === 'chili');
+      if (sp.next[r] === 'chili') { c.font = '800 14px "Segoe UI", sans-serif'; c.fillStyle = '#ff7a5a'; c.fillText('PEPERONCINO!', x - 75, 604); }
+      c.fillStyle = '#ffe9c6'; c.font = '700 15px "Segoe UI", sans-serif'; c.fillText('CAPPUCCINO', x + 70, 540);
+      for (let i = 0; i < CUP; i++) { c.fillStyle = i < sp.cups[r] ? '#c89a6a' : 'rgba(255,255,255,0.12)'; c.beginPath(); c.arc(x + 22 + i * 16, 572, 6.5, 0, 6.283); c.fill(); }
+      c.font = '700 17px "Segoe UI", sans-serif'; c.fillStyle = '#fff';
+      c.fillText(S.stats.bites[r] + ' / ' + sp.need + ' Gabeln', x + 70, 604);
+      c.font = '600 16px "Segoe UI", sans-serif'; c.fillStyle = 'rgba(255,255,255,0.85)';
+      c.fillText(kl.act + ' essen · ' + kl.down + ' schlucken · ' + kl.up + ' teilen', x, 646);
     });
     c.restore();
   }
@@ -649,6 +739,7 @@
   Ch.bloom = () => !S ? 0.4 : S.scene === 'cafe' ? 0.45 : 0.3;
   Ch.isDone = () => !!(S && S.done && S.doneT > 1.6);
   Ch.state = () => S;
+  Ch.debugState = () => S; // nur für automatisierte Tests
   Ch.results = function () {
     const st = S.stats;
     const hold = st.walkT ? st.holdT / st.walkT : 0;
@@ -657,7 +748,7 @@
       stars: score > 0.8 ? 3 : score > 0.55 ? 2 : 1,
       kicker: 'Kapitel 4 · Solitude im Regen',
       caption: 'Das erste Mal Händchen halten, ein „anderer Weg“ durch Regen und Schlamm – und im Café hab ich mich nochmal in sie verliebt.',
-      stats: [['Hand in Hand', Math.round(hold * 100) + ' %'], ['Pfützen erwischt', String(st.splashes)], ['Im Schlamm stecken geblieben', st.stuck + (st.pulls ? ' (' + st.pulls + '× gezogen)' : '')], ['Arrabbiata-Überhitzer', st.over[0] + ' + ' + st.over[1]]]
+      stats: [['Hand in Hand', Math.round(hold * 100) + ' %'], ['Pfützen erwischt', String(st.splashes)], ['Im Schlamm stecken geblieben', st.stuck + (st.pulls ? ' (' + st.pulls + '× gezogen)' : '')], ['Hitzewellen gelöscht', String(st.ext || 0) + (st.shared ? ' · ' + st.shared + '× Cappuccino geteilt' : '')]]
     };
   };
   Ch.pause = function () { if (!S || S.paused) return; S.paused = true; S.pauseAt = now(); A.suspend(); };

@@ -86,8 +86,8 @@
   const NARR = () => ['Das dritte Date.', 'Taco-Abend in ' + nm('her') + 's WG.'];
   function setupCook() {
     S.cook = {
-      him: { task: 'knead', last: null, k: 0, needK: 40, knife: 0, dir: 1, sp: 0.55, target: 1 / 13, cuts: 0, needC: 12 },
-      her: { task: 'salsa', dir: 0, salsa: 0, needS: 32, guac: 0, needG: 30, mashCd: 0 },
+      him: { task: 'knead', k: 0, needK: 14, kn: null, knife: 0, dir: 1, sp: 0.55, target: 1 / 13, cuts: 0, needC: 12 },
+      her: { task: 'salsa', dir: 0, salsa: 0, needS: 32, guac: 0, mashCd: 0, cur: 2, chunks: null, splats: 0 },
       flourDone: false
     };
   }
@@ -115,9 +115,7 @@
     for (const e of events) {
       if (e.role === 0) {
         if (H0.task === 'knead' && (e.act === 'left' || e.act === 'right')) {
-          if (e.act !== H0.last) { H0.last = e.act; H0.k++; H0.push = 0.25; cn.doughSquish = 1; A.sfx.squelch(); cn.dough = Math.min(1, H0.k / H0.needK); }
-          if (!ck.flourDone && H0.k >= H0.needK * 0.5) { startFlour(); return; }
-          if (H0.k >= H0.needK) { H0.task = 'chop'; F.float(S.him.x, 450, 'Teig fertig!', '#ffe28a', 38, 1); A.sfx.sparkle(); }
+          if (kneadInput(H0, e.act)) return;
         } else if (H0.task === 'chop' && e.act === 'act') {
           const err = Math.abs(H0.knife - H0.target);
           S.stats.chopErr.push(err); H0.cuts++; H0.chopT = 0.18; A.sfx.knife();
@@ -132,14 +130,14 @@
           if (e.act === SEQ[S0.dir]) { S0.dir = (S0.dir + 1) % 4; S0.salsa++; S0.stirT = 0.3; cn.salsa = Math.min(1, S0.salsa / S0.needS); A.sfx.blip(3 + S0.dir); }
           else { S.stats.wrong++; A.sfx.miss(); F.float(S.her.x - 80, 480, 'Kleckert!', '#ffb0a0', 28, 0.6); F.burst(1170, T.TOP - 64, 4, { k: 0, s: 4, c: '#c8301e', sp: 160, up: 160, g: 900, life: 0.5 }); }
           if (S0.salsa >= S0.needS) { S0.task = 'guac'; F.float(S.her.x, 450, 'Salsa fertig!', '#ffe28a', 38, 1); A.sfx.sparkle(); }
-        } else if (S0.task === 'guac' && e.act === 'down' && S0.mashCd <= 0) {
-          S0.guac++; S0.mashCd = 0.11; S0.mashT = 0.12; cn.guac = Math.min(1, S0.guac / S0.needG); A.sfx.squelch();
-          if (S0.guac >= S0.needG) { S0.task = 'done'; F.float(S.her.x, 450, 'Guacamole fertig!', '#ffe28a', 38, 1); A.sfx.sparkle(); C.express(S.her, 'happy', 1.5); }
-        }
+        } else if (S0.task === 'guac') guacInput(S0, e.act);
       }
     }
     S0.mashCd = Math.max(0, S0.mashCd - dt);
     cn.doughSquish = Math.max(0, (cn.doughSquish || 0) - dt * 4);
+    kneadUpdate(H0, dt);
+    if (S0.task === 'guac') guacUpdate(S0, dt);
+    S.kick = Math.max(0, (S.kick || 0) - dt * 3);
     cookPose(S.him, 0, dt); cookPose(S.her, 1, dt);
     S.him.expr = H0.task === 'done' ? S.him.expr : 'focus';
     S.her.expr = S0.task === 'done' ? S.her.expr : 'focus';
@@ -149,6 +147,74 @@
       cn.tacos = true; cn.dough = undefined; A.sfx.heart();
       F.burst(1000, T.TOP - 60, 20, { k: 3, s: 12, c: '#fff1c8', sp: 220, up: 80, life: 0.8, add: true });
       go('eat'); S.dlg = { lines: EAT(), i: -1, chars: 0, t: 0 };
+    }
+  }
+
+  // Teig: ziehen (←) dehnt ihn wie eine Feder, falten (→) im Moment der größten Dehnung.
+  const KN_W = 4.2, KN_Z = 1.2, KN_PEAK = Math.atan(KN_W / KN_Z) / KN_W;
+  function kneadStretch(t) { return Math.sin(t * KN_W) * Math.exp(-KN_Z * t); }
+  function kneadInput(H0, act) {
+    const cn = S.counter, win = [0.11, 0.08, 0.06][sv().difficulty];
+    if (act === 'left') { H0.kn = { t: 0 }; A.sfx.squelch(); H0.push = 0.3; return false; }
+    if (!H0.kn) { F.float(S.him.x - 40, 470, 'Erst ziehen ' + Z.keyLabels(0).left, '#cfe8ff', 26, 0.7); return false; }
+    const off = Math.abs(H0.kn.t - KN_PEAK);
+    let gain = 0;
+    if (off < win) { gain = 2; F.float(S.him.x - 40, 460, 'Perfekt gefaltet!', '#ffe28a', 34, 0.7); A.sfx.pop(); C.bounce(S.him, 1); F.burst(560, T.TOP - 50, 10, { k: 0, s: 5, s1: 12, c: 'rgba(255,255,255,0.8)', sp: 200, up: 120, g: 500, life: 0.6 }); S.stats.folds = (S.stats.folds || 0) + 1; }
+    else if (off < win * 2.4) { gain = 1; F.float(S.him.x - 40, 460, 'Gut', '#cfe8ff', 30, 0.6); A.sfx.squelch(); C.bounce(S.him, 0.5); }
+    else { F.float(S.him.x - 40, 460, H0.kn.t < KN_PEAK ? 'Zu früh – klebt!' : 'Zu spät – schnappt zurück!', '#ffc0a0', 28, 0.7); A.sfx.miss(); }
+    H0.kn = null; cn.doughSquish = 1; H0.push = 0.3;
+    H0.k += gain; cn.dough = Math.min(1, H0.k / H0.needK);
+    if (!S.cook.flourDone && H0.k >= H0.needK * 0.5) { startFlour(); return true; }
+    if (H0.k >= H0.needK) { H0.task = 'chop'; F.float(S.him.x, 450, 'Teig fertig!', '#ffe28a', 38, 1); A.sfx.sparkle(); }
+    return false;
+  }
+  function kneadUpdate(H0, dt) {
+    if (!H0.kn) { S.counter.stretch = Z.damp(S.counter.stretch || 0, 0, 10, dt); return; }
+    H0.kn.t += dt;
+    S.counter.stretch = Math.max(0, kneadStretch(H0.kn.t));
+    if (H0.kn.t > 1.1) { H0.kn = null; F.float(S.him.x - 40, 470, 'Zurückgeschnappt', '#c8b8c0', 26, 0.6); }
+  }
+  // Guacamole: Stampfer mit ← → über 5 Spuren, ↓ stampft. Avocado-Stücke rollen herum.
+  const GL = 5;
+  function guacInit(S0) {
+    S0.chunks = [];
+    for (let i = 0; i < 6; i++) S0.chunks.push({ lane: i % GL, hp: 3, y: 0, wob: Math.random() * 6, roll: 0, from: i % GL });
+    S0.rollT = 1.4; S0.cur = 2; S0.splats = 0;
+  }
+  function guacInput(S0, act) {
+    if (!S0.chunks) guacInit(S0);
+    if (act === 'left') { S0.cur = Math.max(0, S0.cur - 1); A.sfx.blip(2); }
+    else if (act === 'right') { S0.cur = Math.min(GL - 1, S0.cur + 1); A.sfx.blip(4); }
+    else if (act === 'down' && S0.mashCd <= 0) {
+      S0.mashCd = 0.16; S0.mashT = 0.14;
+      const hit = S0.chunks.find(c => c.hp > 0 && c.lane === S0.cur && c.roll <= 0);
+      if (hit) {
+        hit.hp--; hit.y = 1; S.kick = 0.4; A.sfx.squelch(); C.bounce(S.her, 0.5);
+        F.burst(1390 + (S0.cur - 2) * 26, T.TOP - 66, 6, { k: 0, s: 5, c: '#a8c870', sp: 180, up: 160, g: 900, life: 0.5 });
+        if (hit.hp <= 0) { F.float(S.her.x - 60, 470, 'Zermatscht!', '#c8f07a', 32, 0.6); A.sfx.pop(); }
+      } else {
+        S0.splats++; S.stats.splats = (S.stats.splats || 0) + 1; A.sfx.puddle();
+        F.float(S.her.x - 60, 470, 'Platsch!', '#c8e090', 30, 0.6);
+        // Spritzer – manchmal bis zu ihm rüber
+        if (S0.splats % 3 === 0) { S.face[0]++; const [hx, hy] = C.headWorld(S.him); F.burst(hx, hy + 20, 14, { k: 0, s: 7, c: '#8ac83a', sp: 200, life: 0.7 }); F.float(hx, hy - 70, 'Guacamole im Gesicht 😄', '#c8f07a', 30, 1); C.express(S.him, 'surprised', 0.9); A.sfx.laugh(1); }
+      }
+      const total = S0.chunks.reduce((a, c) => a + Math.max(0, c.hp), 0);
+      S.counter.guac = 1 - total / 18;
+      if (total <= 0) { S0.task = 'done'; F.float(S.her.x, 450, 'Guacamole fertig!', '#ffe28a', 38, 1); A.sfx.sparkle(); C.express(S.her, 'happy', 1.5); }
+    }
+  }
+  function guacUpdate(S0, dt) {
+    if (!S0.chunks) guacInit(S0);
+    S0.rollT -= dt;
+    for (const c of S0.chunks) { c.y = Math.max(0, c.y - dt * 5); c.wob += dt * 4; if (c.roll > 0) c.roll = Math.max(0, c.roll - dt * 3.2); }
+    if (S0.rollT <= 0) {
+      S0.rollT = [1.6, 1.25, 0.95][sv().difficulty];
+      const alive = S0.chunks.filter(c => c.hp > 0 && c.roll <= 0);
+      if (alive.length) {
+        const c = alive[Math.floor(Math.random() * alive.length)];
+        const dir = c.lane === 0 ? 1 : c.lane === GL - 1 ? -1 : (Math.random() < 0.5 ? -1 : 1), nl = c.lane + dir;
+        if (nl !== c.lane) { c.from = c.lane; c.lane = nl; c.roll = 1; }
+      }
     }
   }
 
@@ -193,56 +259,79 @@
     { who: 'him', text: 'Du sitzt da wie ein Schneeengel!', expr: 'laugh' },
     { who: 'her', text: 'Hör auf zu lachen und hilf mir … oder lieber nicht, ich mach das.', expr: 'grin' }
   ];
-  function setupSweep() { S.sweep = { left: 20, last: null, hidden: 0 }; }
+  // Mehl-Duell: Sie rutscht über den Boden, kehrt Mehl zusammen (= Munition) und wirft.
+  // Er wechselt hinter der Arbeitsplatte das Versteck, taucht zum Lachen auf und duckt sich.
+  const SPOTS = [430, 620, 810], SWEEP_T = 26;
+  function setupSweep() {
+    S.sweep = { left: SWEEP_T, ammo: 1, gath: 0, spot: 1, up: 0, upCd: 0, hidden: 0, sweepT: 0 };
+    S.him.x = SPOTS[1]; S.him.y = 1098; C.setPose(S.him, 'idle'); C.express(S.him, 'grin', 99);
+  }
   function updateSweep(dt, events) {
-    const sw = S.sweep, her = S.her, him = S.him;
-    sw.left -= dt;
+    const sw = S.sweep, her = S.her, him = S.him, hh = held(1);
+    sw.left -= dt; sw.upCd = Math.max(0, sw.upCd - dt); sw.sweepT = Math.max(0, sw.sweepT - dt);
+    // Sie rutscht
+    const mv = (hh.right ? 1 : 0) - (hh.left ? 1 : 0);
+    if (mv) { her.x = Z.clamp(her.x + mv * 360 * dt, 640, 1330); her.turn = mv > 0 ? 0.3 : -0.3; if (Math.random() < dt * 12) F.emit({ x: her.x - mv * 60, y: 1030, vx: -mv * 80, vy: -30, k: 0, s: 6, s1: 14, c: 'rgba(255,255,255,0.5)', life: 0.5, drag: 1.5 }); }
     for (const e of events) {
       if (e.role === 1) {
-        if ((e.act === 'left' || e.act === 'right') && e.act !== sw.last) {
-          sw.last = e.act;
-          // nächstgelegenen Haufen zusammenschieben
-          let best = null, bd = 1e9;
+        if (e.act === 'down') {
+          let best = null, bd = 150;
           for (const p of S.piles) if (p.amt > 0.02) { const d = Math.abs(p.x - her.x); if (d < bd) { bd = d; best = p; } }
-          if (best) { const g2 = Math.min(best.amt, 0.11); best.amt -= g2; S.stats.gathered += g2; best.x += (her.x - best.x) * 0.15; }
-          C.setPose(her, 'sit', e.act === 'left' ? { aL1: -1.4, aL2: -0.6, aR1: 0.3, aR2: 0.4, lean: -0.08 } : { aR1: 1.4, aR2: 0.6, aL1: -0.3, aL2: -0.4, lean: 0.08 });
-          F.emit({ x: her.x + (e.act === 'left' ? -90 : 90), y: 1020, vx: (e.act === 'left' ? 1 : -1) * 120, vy: -60, g: 200, k: 0, s: 8, s1: 20, c: 'rgba(255,255,255,0.6)', life: 0.6, drag: 1.5 });
-          A.sfx.step();
-        } else if (e.act === 'up' && !S.throws.length) {
-          // Mehl werfen!
-          const [hx, hy] = C.handWorld(her, 1), [tx, ty] = C.headWorld(him);
-          S.throws.push({ x: hx, y: hy, x0: hx, y0: hy, tx, ty: ty + 40, t: 0 });
-          C.setPose(her, 'sit', { aR1: 2.2, aR2: 2.6 }); A.sfx.whoosh();
+          sw.sweepT = 0.25;
+          C.setPose(her, 'sit', { aL1: -1.3, aL2: -0.4, aR1: 1.3, aR2: 0.4, lean: 0.12 }); C.bounce(her, 0.4);
+          if (best) {
+            const g2 = Math.min(best.amt, 0.2); best.amt -= g2; S.stats.gathered += g2; sw.gath += g2; best.x += (her.x - best.x) * 0.3;
+            A.sfx.step();
+            F.burst(best.x, best.y - 6, 8, { k: 0, s: 8, s1: 18, c: 'rgba(255,255,255,0.7)', sp: 120, up: 40, life: 0.5, drag: 2 });
+            if (sw.gath >= 0.35) { sw.gath -= 0.35; if (sw.ammo < 3) { sw.ammo++; F.float(her.x, 780, '+1 Prise', '#ffffff', 30, 0.7); A.sfx.pickup(); } }
+          } else F.float(her.x, 820, 'Hier ist nix', '#c8b8c0', 24, 0.5);
+        } else if (e.act === 'up') {
+          if (sw.ammo <= 0) { F.float(her.x, 780, 'Keine Munition – erst kehren!', '#ffc0a0', 26, 0.8); A.sfx.miss(); continue; }
+          sw.ammo--;
+          const [hx, hy] = C.handWorld(her, 1);
+          // gezielt wird auf sein Versteck – wo er gerade ist
+          S.throws.push({ x: hx, y: hy, x0: hx, y0: hy, tx: him.x, ty: 905 - 330 * 1.0, t: 0 });
+          C.setPose(her, 'sit', { aR1: 2.2, aR2: 2.6 }); A.sfx.whoosh(); C.bounce(her, 0.6);
         }
       } else {
-        if (e.act === 'act' && sw.hidden <= 0) { S.stats.laughs++; C.setPose(him, 'laugh'); C.express(him, 'laugh', 0.8); A.sfx.laugh(1); F.float(him.x + 40, 430, ['Haha!', 'Hahaha!', '😂'][S.stats.laughs % 3], '#ffe28a', 34, 0.7); }
-        if (e.act === 'down') { sw.hidden = 0.7; }
+        if (e.act === 'left' || e.act === 'right') {
+          const ns = Z.clamp(sw.spot + (e.act === 'left' ? -1 : 1), 0, SPOTS.length - 1);
+          if (ns !== sw.spot) { sw.spot = ns; A.sfx.step(); }
+        } else if (e.act === 'act' && sw.upCd <= 0) {
+          sw.up = 1.0; sw.upCd = 0.5; S.stats.laughs++; C.setPose(him, 'laugh'); C.express(him, 'laugh', 1); A.sfx.laugh(1); C.bounce(him, 0.8);
+          F.float(him.x + 40, 430, ['Haha!', 'Hahaha!', '😂', 'Schneeengel!'][S.stats.laughs % 4], '#ffe28a', 34, 0.7);
+        } else if (e.act === 'down') { sw.up = 0; }
       }
     }
-    sw.hidden = Math.max(0, sw.hidden - dt);
-    him.y = Z.damp(him.y, sw.hidden > 0 ? 1130 : 905, 14, dt);
+    sw.up = Math.max(0, sw.up - dt);
+    him.x = Z.damp(him.x, SPOTS[sw.spot], 12, dt);
+    him.y = Z.damp(him.y, sw.up > 0 ? 905 : 1098, 16, dt);
+    if (sw.up <= 0 && him.pose.aL1 < -0.2) C.setPose(him, 'idle');
     // Würfe
     for (let i = S.throws.length - 1; i >= 0; i--) {
       const th = S.throws[i];
-      th.t += dt * 2.2;
+      th.t += dt * 2.0;
       const k = Math.min(1, th.t);
-      th.x = Z.lerp(th.x0, th.tx, k); th.y = Z.lerp(th.y0, th.ty, k) - Math.sin(k * Math.PI) * 220;
+      th.x = Z.lerp(th.x0, th.tx, k); th.y = Z.lerp(th.y0, th.ty, k) - Math.sin(k * Math.PI) * 240;
       if (Math.random() < 0.7) F.emit({ x: th.x, y: th.y, vx: (Math.random() - 0.5) * 30, vy: 20, k: 0, s: 6, s1: 2, c: 'rgba(255,255,255,0.8)', life: 0.4 });
       if (k >= 1) {
         S.throws.splice(i, 1);
-        if (sw.hidden > 0) { S.stats.dodges++; F.float(him.x, 700, 'Ausgewichen!', '#cfe8ff', 34, 0.8); A.sfx.click(); }
+        const exposed = him.y < 1000 && Math.abs(him.x - th.tx) < 90;
+        if (!exposed) { S.stats.dodges++; F.float(th.tx, 640, 'Daneben!', '#cfe8ff', 32, 0.8); F.burst(th.tx, T.TOP - 10, 12, { k: 0, s: 8, s1: 20, c: 'rgba(255,255,255,0.75)', sp: 200, up: 60, life: 0.7, drag: 2 }); A.sfx.click(); }
         else {
-          S.stats.hits++; S.face[0]++; A.sfx.pop(); C.express(him, 'shock', 0.9);
-          F.burst(th.tx, th.ty, 24, { k: 0, s: 10, s1: 26, c: 'rgba(255,255,255,0.85)', sp: 260, up: 40, life: 0.9, drag: 2 });
-          F.float(th.tx, th.ty - 90, 'Treffer! 😄', '#ffffff', 38, 0.9);
-          C.express(her, 'laugh', 1);
+          S.stats.hits++; S.face[0]++; A.sfx.pop(); C.express(him, 'shock', 0.9); C.bounce(him, 1); S.kick = 0.8; sw.up = 0.25;
+          F.burst(th.tx, th.ty + 40, 26, { k: 0, s: 10, s1: 26, c: 'rgba(255,255,255,0.85)', sp: 280, up: 40, life: 0.9, drag: 2 });
+          F.float(th.tx, th.ty - 50, 'Treffer! 😄', '#ffffff', 42, 0.9);
+          C.express(her, 'laugh', 1); A.sfx.laugh(2);
         }
       }
     }
-    if (her.pose.aR1 > 1.5 && Math.random() < dt * 4) C.setPose(her, 'sit', { aL1: -0.7, aL2: 0.2, aR1: 0.7, aR2: -0.2 });
-    if (S.piles.every(p => p.amt <= 0.02) || sw.left <= 0) {
+    if (sw.sweepT <= 0 && her.pose.aR1 > 1.5 && Math.random() < dt * 4) C.setPose(her, 'sit', { aL1: -0.7, aL2: 0.2, aR1: 0.7, aR2: -0.2 });
+    else if (sw.sweepT <= 0 && her.pose.lean > 0.08) C.setPose(her, 'sit', { aL1: -0.7, aL2: 0.2, aR1: 0.7, aR2: -0.2 });
+    if ((S.piles.every(p => p.amt <= 0.02) && !S.throws.length && sw.ammo <= 0) || sw.left <= 0) {
       go('flourAfter'); S.dlg = { lines: FLOUR_AFTER(), i: -1, chars: 0, t: 0 };
-      him.y = 905; C.setPose(him, 'idle');
+      S.throws = [];
+      Object.assign(him, { x: 600, y: 905 }); C.setPose(him, 'idle');
     }
   }
   const FLOUR_AFTER = () => [
@@ -369,7 +458,7 @@
       case 'cook': updateCook(dt, events); break;
       case 'flourFall': updateFlourFall(dt); break;
       case 'flourTalk': S.letter = Math.min(1, S.letter + dt * 1.5); if (S.dlg) dialog(dt, confirm, () => { go('readySweep'); }); break;
-      case 'readySweep': S.letter = Math.max(0, S.letter - dt * 2); readyCheck(events, dt, () => { setupSweep(); go('sweep'); banner('Mehl einsammeln!', 1.4); }); break;
+      case 'readySweep': S.letter = Math.max(0, S.letter - dt * 2); readyCheck(events, dt, () => { setupSweep(); go('sweep'); banner('Mehl-Duell!', 1.4); }); break;
       case 'sweep': updateSweep(dt, events); break;
       case 'flourAfter':
         S.letter = Math.min(1, S.letter + dt * 1.5);
@@ -419,6 +508,12 @@
     if (S.flash > 0) { c.fillStyle = 'rgba(255,255,255,' + S.flash * 0.5 + ')'; c.fillRect(0, 0, 1920, 1080); }
   };
   function drawKitchen(c) {
+    const kk = sv().shake ? (S.kick || 0) : 0;
+    if (kk > 0) { c.save(); c.translate(Math.sin(S.t * 70) * 8 * kk, Math.cos(S.t * 60) * 5 * kk); }
+    drawKitchenInner(c);
+    if (kk > 0) c.restore();
+  }
+  function drawKitchenInner(c) {
     if (S.bg) c.drawImage(S.bg, 0, 0);
     T.fairyLights(c, S.t);
     const herOnFloor = S.her.y > 960;
@@ -502,12 +597,12 @@
     if (S.phase === 'narr' && S.narr) F.caption(c, NARR()[S.narr.i] || '', Math.min(1, S.narr.t * 2.5) * Math.min(1, (3.8 - S.narr.t) * 3), 'Weiter mit Leertaste / Enter');
     if (S.phase === 'narrWalk') F.caption(c, 'Danach ging es noch einmal hoch auf die Uhlandshöhe. Diesmal im Dunkeln.', Math.min(1, S.pt * 2) * Math.min(1, (3.6 - S.pt) * 3));
     if (S.phase === 'readyCook') F.readyPanel(c, 'Taco-Abend in der WG', [
-      [s.him.name, COL.him, 'Erst Teig kneten: ' + kh.left + ' und ' + kh.right + ' abwechselnd. Dann Gemüse schneiden: ' + kh.act + ', wenn das Messer auf der Markierung ist.', kh.left + ' ' + kh.right + '  ' + kh.act],
-      [s.her.name, COL.her, 'Erst Salsa rühren: ' + ks.up + ' ' + ks.right + ' ' + ks.down + ' ' + ks.left + ' im Kreis. Dann Guacamole stampfen: ' + ks.down + ' so schnell es geht!', ks.up + ks.right + ks.down + ks.left + '  ' + ks.down]
+      [s.him.name, COL.him, 'Teig kneten: ' + kh.left + ' zieht ihn lang wie eine Feder – ' + kh.right + ' faltet ihn, genau wenn er am längsten ist. Dann Gemüse schneiden mit ' + kh.act + '.', kh.left + ' ' + kh.right + '  ' + kh.act],
+      [s.her.name, COL.her, 'Salsa rühren: ' + ks.up + ' ' + ks.right + ' ' + ks.down + ' ' + ks.left + ' im Kreis. Guacamole: mit ' + ks.left + ' ' + ks.right + ' zielen, ' + ks.down + ' stampft. Die Avocado-Stücke rollen weg!', ks.up + ks.right + ks.down + ks.left + '  ' + ks.down]
     ], S.ready, names, cols, keys);
     if (S.phase === 'readySweep') F.readyPanel(c, 'Die Mehl-Katastrophe', [
-      [s.her.name, COL.her, 'Sammle das Mehl ein: ' + ks.left + ' und ' + ks.right + ' abwechselnd. Lacht er dich aus? ' + ks.up + ' wirft eine Prise Mehl nach ihm!', ks.left + ' ' + ks.right + '  ' + ks.up],
-      [s.him.name, COL.him, 'Du darfst lachen (' + kh.act + ') – aber wenn Mehl angeflogen kommt, schnell hinter die Arbeitsplatte ducken (' + kh.down + ')!', kh.act + '  ' + kh.down]
+      [s.her.name, COL.her, 'Mit ' + ks.left + ' ' + ks.right + ' über den Boden rutschen, ' + ks.down + ' kehrt Mehl zusammen – das gibt Prisen. ' + ks.up + ' wirft auf sein Versteck. Lacht er dich aus? Treffer!', ks.left + ks.right + ' ' + ks.down + ' ' + ks.up],
+      [s.him.name, COL.him, 'Hinter der Arbeitsplatte: ' + kh.left + ' ' + kh.right + ' wechselt das Versteck, ' + kh.act + ' taucht auf und lacht (Punkte!), ' + kh.down + ' duckt sich. Lass dich nicht erwischen!', kh.left + kh.right + ' ' + kh.act + ' ' + kh.down]
     ], S.ready, names, cols, keys);
     if (S.phase === 'readyView') F.readyPanel(c, 'Unter dem Aussichtspunkt', [
       [s.him.name, COL.him, 'Rück ein Stück näher: ' + kh.right + ' – aber nur zusammen mit ' + s.her.name + '! Danach legst du mit ' + kh.up + ' den Arm um sie.', kh.right + '  ' + kh.up],
@@ -527,13 +622,21 @@
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
     // Er
     const H0 = ck.him;
-    panel(c, 40, 30, 420, 220);
+    panel(c, 40, 30, 420, 270);
     c.font = '800 20px "Segoe UI", sans-serif'; c.fillStyle = COL.him; c.fillText(sv().him.name.toUpperCase() + ' · ' + (H0.task === 'knead' ? 'TEIG KNETEN' : H0.task === 'chop' ? 'GEMÜSE SCHNEIDEN' : 'FERTIG ✓'), 250, 60);
     if (H0.task === 'knead') {
-      const want = H0.last === 'left' ? 'right' : 'left';
-      ['left', 'right'].forEach((a, i) => Z.rhythm.arrow(c, 190 + i * 120, 130, a === want ? 64 : 48, a, a === want ? COL.him : 'rgba(255,255,255,0.12)', '#fff', a === want ? COL.him : null));
-      c.font = '700 18px "Segoe UI", sans-serif'; c.fillStyle = '#fff'; c.fillText(kh.left + ' / ' + kh.right + ' abwechselnd', 250, 182);
-      bar(c, 70, 210, 360, H0.k / H0.needK, COL.him);
+      const win = [0.11, 0.08, 0.06][sv().difficulty];
+      const t = H0.kn ? H0.kn.t : -1, st = H0.kn ? Math.max(0, kneadStretch(t)) / 0.665 : 0, near = H0.kn && Math.abs(t - KN_PEAK) < win;
+      // Teig-Feder: Länge = Dehnung, goldene Kontur = jetzt falten
+      const dw = 70 + st * 250, dh = 50 - st * 22;
+      c.fillStyle = 'rgba(255,255,255,0.06)'; F.roundRect(c, 70, 92, 360, 80, 16); c.fill();
+      c.strokeStyle = 'rgba(255,226,138,0.6)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(250 + 160, 96); c.lineTo(250 + 160, 168); c.moveTo(250 - 160, 96); c.lineTo(250 - 160, 168); c.stroke(); c.setLineDash([]);
+      const dg = c.createLinearGradient(0, 132 - dh / 2, 0, 132 + dh / 2); dg.addColorStop(0, '#fff3da'); dg.addColorStop(1, '#e2c898');
+      c.fillStyle = dg; c.beginPath(); c.ellipse(250, 132, dw / 2, dh / 2, 0, 0, 6.283); c.fill();
+      if (near) { c.strokeStyle = '#ffe28a'; c.lineWidth = 5; c.stroke(); c.font = '900 24px "Segoe UI", sans-serif'; c.lineWidth = 5; c.strokeStyle = '#3a1a08'; c.lineJoin = 'round'; c.strokeText('JETZT ' + kh.right + '!', 250, 132); c.fillStyle = '#ffe28a'; c.fillText('JETZT ' + kh.right + '!', 250, 132); }
+      else { c.fillStyle = 'rgba(160,120,70,0.5)'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(250 - dw * 0.3 + i * dw * 0.15, 128 + (i % 2) * 6, 3, 0, 6.283); c.fill(); } }
+      c.font = '700 17px "Segoe UI", sans-serif'; c.fillStyle = '#fff'; c.fillText(kh.left + ' ziehen · ' + kh.right + ' falten, wenn er am längsten ist', 250, 214);
+      bar(c, 70, 244, 360, H0.k / H0.needK, COL.him);
     } else if (H0.task === 'chop') {
       const x0 = 70, w = 360, y = 110;
       c.fillStyle = '#c9965e'; F.roundRect(c, x0, y, w, 60, 10); c.fill();
@@ -547,16 +650,42 @@
     } else { c.font = '700 26px "Segoe UI", sans-serif'; c.fillStyle = '#d8ffb0'; c.fillText('Warte auf ' + sv().her.name + ' …', 250, 150); }
     // Sie
     const S0 = ck.her;
-    panel(c, 1460, 30, 420, 220);
+    panel(c, 1460, 30, 420, 270);
     c.font = '800 20px "Segoe UI", sans-serif'; c.fillStyle = COL.her; c.fillText(sv().her.name.toUpperCase() + ' · ' + (S0.task === 'salsa' ? 'SALSA RÜHREN' : S0.task === 'guac' ? 'GUACAMOLE' : 'FERTIG ✓'), 1670, 60);
     if (S0.task === 'salsa') {
       SEQ.forEach((a, i) => { const ang = -Math.PI / 2 + i * Math.PI / 2, on = i === S0.dir; Z.rhythm.arrow(c, 1670 + Math.cos(ang) * 52, 135 + Math.sin(ang) * 40, on ? 48 : 34, a, on ? COL.her : 'rgba(255,255,255,0.12)', '#fff', on ? COL.her : null); });
       bar(c, 1490, 210, 360, S0.salsa / S0.needS, COL.her);
     } else if (S0.task === 'guac') {
-      Z.rhythm.arrow(c, 1670, 125, 56 + (S0.mashT > 0 ? 12 : 0), 'down', COL.her, '#fff', COL.her);
-      c.font = '700 18px "Segoe UI", sans-serif'; c.fillStyle = '#fff'; c.fillText(ks.down + ' hämmern!', 1670, 182);
-      bar(c, 1490, 210, 360, S0.guac / S0.needG, '#8ac83a');
+      drawGuacBowl(c, S0, 1670, 160);
+      c.font = '700 17px "Segoe UI", sans-serif'; c.fillStyle = '#fff'; c.fillText(ks.left + ' ' + ks.right + ' zielen · ' + ks.down + ' stampfen', 1670, 232);
+      bar(c, 1490, 254, 360, S.counter.guac || 0, '#8ac83a');
     } else { c.font = '700 26px "Segoe UI", sans-serif'; c.fillStyle = '#d8ffb0'; c.fillText('Warte auf ' + sv().him.name + ' …', 1670, 150); }
+    c.restore();
+  }
+  function drawGuacBowl(c, S0, cx, cy) {
+    // Draufsicht auf die Schüssel
+    c.save();
+    c.fillStyle = '#efe9df'; c.beginPath(); c.ellipse(cx, cy, 176, 52, 0, 0, 6.283); c.fill();
+    const gg = c.createRadialGradient(cx, cy - 10, 10, cx, cy, 170); gg.addColorStop(0, Z.mix('#4a7a2a', '#b8d878', S.counter.guac || 0)); gg.addColorStop(1, Z.mix('#3a6a22', '#8ab858', S.counter.guac || 0));
+    c.fillStyle = gg; c.beginPath(); c.ellipse(cx, cy, 160, 42, 0, 0, 6.283); c.fill();
+    const lx = i => cx + (i - 2) * 62;
+    if (S0.chunks) for (const ch of S0.chunks) {
+      if (ch.hp <= 0) continue;
+      const ease = 1 - ch.roll, x = Z.lerp(lx(ch.from), lx(ch.lane), ch.roll > 0 ? Z.ease.inOut(ease) : 1);
+      const r = 10 + ch.hp * 6, y = cy + Math.sin(ch.wob) * 3 - (ch.roll > 0 ? Math.sin(ease * Math.PI) * 14 : 0);
+      c.save(); c.translate(x, y); c.rotate(ch.roll > 0 ? ease * 6.283 * (ch.lane > ch.from ? 1 : -1) : Math.sin(ch.wob) * 0.2); c.scale(1 + ch.y * 0.35, 1 - ch.y * 0.3);
+      c.fillStyle = '#2f5a1e'; c.beginPath(); c.ellipse(0, 0, r, r * 0.8, 0, 0, 6.283); c.fill();
+      c.fillStyle = '#c8e690'; c.beginPath(); c.ellipse(0, -1, r * 0.72, r * 0.56, 0, 0, 6.283); c.fill();
+      if (ch.hp >= 3) { c.fillStyle = '#7a4a26'; c.beginPath(); c.arc(r * 0.1, 0, r * 0.3, 0, 6.283); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(0, -r * 0.1, r * 0.1, 0, 6.283); c.fill(); }
+      c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.ellipse(-r * 0.25, -r * 0.25, r * 0.2, r * 0.1, -0.4, 0, 6.283); c.fill();
+      c.restore();
+    }
+    // Stampfer
+    const mx = lx(S0.cur), down = S0.mashT > 0 ? 1 : 0, my = cy - 40 + down * 36;
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(mx, cy + 2, 30, 9, 0, 0, 6.283); c.fill();
+    c.fillStyle = '#8a5a34'; F.roundRect(c, mx - 7, my - 40, 14, 36, 6); c.fill();
+    c.fillStyle = '#c9ccd6'; F.roundRect(c, mx - 28, my - 6, 56, 14, 6); c.fill();
+    c.strokeStyle = '#8a8e9a'; c.lineWidth = 2; for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(mx + i * 10, my - 4); c.lineTo(mx + i * 10, my + 6); c.stroke(); }
     c.restore();
   }
   function bar(c, x, y, w, v, col) {
@@ -567,13 +696,22 @@
     const sw = S.sweep; if (!sw) return;
     const total = S.piles.reduce((a, p) => a + Math.max(0, p.amt), 0), start = S.piles.length * 0.85;
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
-    panel(c, 700, 30, 520, 110);
-    c.font = '800 20px "Segoe UI", sans-serif'; c.fillStyle = '#ffffff'; c.fillText('MEHL EINGESAMMELT', 960, 58);
-    bar(c, 730, 80, 460, 1 - total / start, '#f4efe4');
-    c.font = '700 18px "Segoe UI", sans-serif'; c.fillStyle = '#ffe9c6'; c.fillText('Zeit: ' + Math.max(0, Math.ceil(sw.left)) + ' s   ·   Mehl-Treffer: ' + S.stats.hits + '   ·   Ausgewichen: ' + S.stats.dodges, 960, 118);
+    panel(c, 640, 26, 640, 140);
+    c.font = '900 26px "Segoe UI", sans-serif'; c.fillStyle = '#ffffff'; c.fillText('MEHL-DUELL · ' + Math.max(0, Math.ceil(sw.left)) + ' s', 960, 56);
+    c.font = '800 22px "Segoe UI", sans-serif';
+    c.fillStyle = COL.her; c.fillText(sv().her.name + ': ' + S.stats.hits + ' Treffer', 800, 96);
+    c.fillStyle = COL.him; c.fillText(sv().him.name + ': ' + S.stats.laughs + ' Lacher', 1120, 96);
+    c.font = '700 16px "Segoe UI", sans-serif'; c.fillStyle = '#ffe9c6'; c.fillText('Mehl eingesammelt', 960, 124);
+    bar(c, 700, 140, 520, 1 - total / start, '#f4efe4');
+    // Munition über ihr
+    const [hx, hy] = C.headWorld(S.her);
+    for (let i = 0; i < 3; i++) { c.globalAlpha = i < sw.ammo ? 1 : 0.25; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(hx - 36 + i * 36, hy - 110, 13, 0, 6.283); c.fill(); c.fillStyle = 'rgba(200,190,170,0.8)'; c.beginPath(); c.arc(hx - 40 + i * 36, hy - 114, 4, 0, 6.283); c.fill(); }
+    c.globalAlpha = 1;
+    // Verstecke markieren
+    SPOTS.forEach((x, i) => { c.fillStyle = i === sw.spot ? Z.rgba(COL.him, 0.8) : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(x - 14, T.TOP + 34); c.lineTo(x + 14, T.TOP + 34); c.lineTo(x, T.TOP + 50); c.fill(); });
     c.font = '700 22px "Segoe UI", sans-serif';
-    c.fillStyle = COL.her; c.fillText(ks.left + ' / ' + ks.right + ' einsammeln  ·  ' + ks.up + ' Mehl werfen', 1300, 1040);
-    c.fillStyle = COL.him; c.fillText(kh.act + ' lachen  ·  ' + kh.down + ' ducken', 600, 1040);
+    c.fillStyle = COL.her; c.fillText(ks.left + ' ' + ks.right + ' rutschen · ' + ks.down + ' kehren · ' + ks.up + ' werfen', 1340, 1046);
+    c.fillStyle = COL.him; c.fillText(kh.left + ' ' + kh.right + ' Versteck · ' + kh.act + ' auftauchen & lachen · ' + kh.down + ' ducken', 560, 1046);
     c.restore();
   }
   function drawWalkUI(c, kh, ks) {
@@ -613,6 +751,7 @@
   Ch.bloom = () => !S ? 0.4 : S.scene === 'kitchen' ? 0.12 : 0.45;
   Ch.isDone = () => !!(S && S.done && S.doneT > 1.6);
   Ch.state = () => S;
+  Ch.debugState = () => S; // nur für automatisierte Tests
   Ch.results = function () {
     const st = S.stats;
     const chop = st.chopErr.length ? 1 - Math.min(1, st.chopErr.reduce((a, b) => a + b, 0) / st.chopErr.length / 0.1) : 0;
@@ -623,7 +762,7 @@
       stars: score > 0.82 ? 3 : score > 0.6 ? 2 : 1,
       kicker: 'Kapitel 5 · Taco-Abend',
       caption: 'Tacos in der WG, Mehl auf dem Küchenboden – und unter dem Aussichtspunkt das erste Mal Arm in Arm. „Ich hab dich auch schon ins Herz geschlossen.“',
-      stats: [['Kochzeit', Math.round(st.cookT) + ' s'], ['Gemüse sauber geschnitten', Math.round(chop * 100) + ' %'], ['Mehl-Treffer auf ' + sv().him.name, String(st.hits)], ['Zusammen gelaufen', Math.round(tog * 100) + ' %']]
+      stats: [['Kochzeit', Math.round(st.cookT) + ' s'], ['Gemüse sauber geschnitten', Math.round(chop * 100) + ' %'], ['Mehl-Duell', st.hits + ' Treffer : ' + st.laughs + ' Lacher'], ['Zusammen gelaufen', Math.round(tog * 100) + ' %']]
     };
   };
   Ch.pause = function () { if (!S || S.paused) return; S.paused = true; S.pauseAt = now(); A.suspend(); };
