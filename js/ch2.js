@@ -4,7 +4,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).ch2 = 6;
+  (Z.FILES = Z.FILES || {}).ch2 = 7;
   const H = Z.hill, C = Z.chars, F = Z.fx, A = Z.audio, M = Z.music;
   const COL = { him: '#6fb6ff', her: '#ff7aa8', Lenny: '#ff9a5a', Maria: '#5fd39a', Josia: '#ffd05a', Joel: '#9ab8ff' };
   const Ch = Z.ch2 = {};
@@ -147,7 +147,7 @@
   }
   const SPILL = () => [
     { who: 'him', text: 'Das … war kalt.', expr: 'shock' },
-    { who: 'her', text: 'Oh nein! Sorry!! … Never let them know your next move.', expr: 'laugh' },
+    { who: 'her', text: 'Oh nein! Sorry!! Das war … so nicht geplant.', expr: 'laugh' },
     { who: 'Lenny', text: 'Legendär. Das erzähl ich irgendwann auf eurer Hochzeit.', expr: 'laugh' },
     { who: 'Joel', text: 'Sieht aus, als hättest du dich vor Aufregung ein–', expr: 'grin' },
     { who: 'Joel', text: '… okay. Da muss ich zurückrudern.', expr: 'shy' },
@@ -183,21 +183,82 @@
   }
 
   // B) Hose trocknen
+  // Koop-Timing statt Tastenhämmern: Er tupft im Takt des Rings, sie fächelt mit Gefühl.
+  const DRY_PERIOD = 1.0, DRY_MAX = 14;
   function updateDry(dt, events) {
     const { him, her } = S;
     S.dryT = (S.dryT || 0) + dt;
+    const D = S.dryG || (S.dryG = { ring: 0, fan: 0, last: null, hitT: 9, team: 0, perfects: 0, wild: 0 });
+    const diff = sv().difficulty, win = [0.13, 0.09, 0.06][diff];
+    D.ring += dt / DRY_PERIOD; if (D.ring > 1.3) D.ring = 0;
+    D.hitT += dt;
+    const fanOk = D.fan > 0.38 && D.fan < 1.0;
+    const team = D.hitT < 1.1 && fanOk;
+    const mult = team ? 1.7 : 1;
+    D.teamCd = Math.max(0, (D.teamCd || 0) - dt);
+    if (team && !D.teamOn && D.teamCd <= 0) { D.teamOn = true; D.teamCd = 3; A.sfx.sparkle(); F.float(960, 300, 'Teamwork! ×1,7', '#ffd36b', 46, 1.1); }
+    if (!team && D.hitT > 1.1) D.teamOn = false;
     for (const e of events) {
-      if (e.role === 0 && e.act === 'act') { him.wet = Math.max(0, him.wet - 0.012); C.overlay(him, 'rub', 0.12); dryFx(him, '#ffffff'); }
-      if (e.role === 1 && (e.act === 'left' || e.act === 'right') && e.act !== S.lastFan) { S.lastFan = e.act; him.wet = Math.max(0, him.wet - 0.015); C.overlay(her, e.act === 'left' ? 'fan' : 'wave', 0.15); dryFx(him, '#cfe8ff'); A.sfx.whoosh(); }
+      if (e.role === 0 && e.act === 'act') {
+        const off = Math.abs(D.ring - 1);
+        const [px, py] = pantsPos();
+        if (off < win) { him.wet -= 0.085 * mult; D.perfects++; D.hitT = 0; F.float(px, py - 140, 'Perfekt!', '#ffe28a', 42, 0.6); A.sfx.pop(); C.bounce(him, 1); for (let i = 0; i < 6; i++) dryFx(him); F.burst(px, py, 8, { k: 3, s: 10, c: '#ffffff', sp: 220, life: 0.5, add: true }); }
+        else if (off < win * 2.2) { him.wet -= 0.045 * mult; D.hitT = 0; F.float(px, py - 140, 'Gut', '#cfe8ff', 34, 0.5); A.sfx.blip(6); C.bounce(him, 0.6); dryFx(him); dryFx(him); }
+        else { him.wet -= 0.004; F.float(px, py - 140, D.ring < 1 ? 'Zu früh' : 'Zu spät', '#9a8a98', 30, 0.5); A.sfx.miss(); }
+        C.overlay(him, 'rub', 0.14);
+        D.ring = 0;
+      }
+      if (e.role === 1 && (e.act === 'left' || e.act === 'right') && e.act !== D.last) {
+        D.last = e.act; D.fan = Math.min(1.5, D.fan + 0.17);
+        C.overlay(her, e.act === 'left' ? 'fan' : 'wave', 0.15); A.sfx.whoosh();
+      }
     }
+    D.fan = Math.max(0, D.fan - dt * 0.75);
+    if (fanOk) { him.wet -= dt * 0.035 * mult; if (Math.random() < dt * 10) dryFx(him); }
+    if (D.fan >= 1.0) { D.wild += dt; if (D.wild > 0.25 && !D.wildMsg) { D.wildMsg = true; const [hx, hy] = C.headWorld(her); F.float(hx, hy - 60, 'Zu wild! 🌪️', '#ff9ab8', 34, 0.8); } }
+    else { D.wild = 0; D.wildMsg = false; }
+    him.wet = Math.max(0, him.wet);
     him.expr = him.wet > 0.5 ? 'worried' : him.wet > 0.15 ? 'smile' : 'happy';
-    if (him.wet <= 0.05 || S.dryT > 10) {
+    her.expr = D.fan >= 1.0 ? 'surprised' : fanOk ? 'happy' : 'smile';
+    if (him.wet <= 0.03 || S.dryT > DRY_MAX) {
       S.stats.dry = 1 - him.wet;
-      banner(him.wet <= 0.15 ? 'Fast trocken!' : 'Muss reichen …', 2);
+      if (him.wet <= 0.03) { A.sfx.heart(); F.burst(960, 600, 30, { k: 1, s: 14, c: '#ff7aa8', sp: 300, up: 80, g: 200, life: 1.4 }); }
+      banner(him.wet <= 0.03 ? 'Trocken! Teamwork ♥' : him.wet <= 0.2 ? 'Fast trocken!' : 'Muss reichen …', 2);
       go('toHike');
     }
   }
-  function dryFx(him, col) { F.emit({ x: him.x + (Math.random() - 0.5) * 60, y: him.y - 120, vx: (Math.random() - 0.5) * 40, vy: -120, k: 0, s: 8, s1: 18, c: Z.rgba('#ffffff', 0.5), life: 0.8, drag: 1 }); }
+  Ch.debugState = () => S; // nur für automatisierte Tests
+  function pantsPos() { const u = 300 * S.him.s; return [S.him.x, S.him.y - 0.37 * u]; }
+  function drawDryGame(c) {
+    const D = S.dryG; if (!D) return;
+    const [px, py] = pantsPos(), win = [0.13, 0.09, 0.06][sv().difficulty];
+    c.save();
+    // Zielkreis (pulsiert leicht) + schrumpfender Ring
+    const pulse = 1 + Math.sin(S.t * 8) * 0.03;
+    c.lineWidth = 5; c.strokeStyle = 'rgba(255,226,138,0.9)'; c.setLineDash([10, 8]);
+    c.beginPath(); c.arc(px, py, 52 * pulse, 0, 6.283); c.stroke(); c.setLineDash([]);
+    if (D.ring <= 1.3) {
+      const r = 52 + (1 - D.ring) * 190, near = Math.abs(D.ring - 1) < win;
+      c.globalAlpha = D.ring > 1 ? Math.max(0, 1 - (D.ring - 1) / 0.3) : Math.min(1, D.ring * 4);
+      c.lineWidth = near ? 9 : 6; c.strokeStyle = near ? '#ffffff' : COL.him;
+      c.beginPath(); c.arc(px, py, Math.max(10, r), 0, 6.283); c.stroke();
+      c.globalAlpha = 1;
+    }
+    // Fächer-Meter über ihr
+    const [hx, hy] = C.headWorld(S.her), mw = 300, mh = 22, mx = Z.clamp(hx - mw / 2, 30, 1890 - mw), my = hy - 150;
+    c.fillStyle = 'rgba(20,6,14,0.7)'; F.roundRect(c, mx - 10, my - 34, mw + 20, mh + 46, 16); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.12)'; F.roundRect(c, mx, my, mw, mh, 11); c.fill();
+    const zx0 = mx + mw * 0.38 / 1.5, zx1 = mx + mw * 1.0 / 1.5;
+    c.fillStyle = 'rgba(120,230,160,0.35)'; c.fillRect(zx0, my, zx1 - zx0, mh);
+    c.fillStyle = 'rgba(255,90,110,0.3)'; c.fillRect(zx1, my, mx + mw - zx1, mh);
+    const fx = mx + mw * Z.clamp(D.fan / 1.5, 0, 1);
+    c.fillStyle = D.fan >= 1 ? '#ff6b8a' : D.fan > 0.38 ? '#7ff0a8' : COL.her;
+    F.roundRect(c, mx, my, Math.max(mh, fx - mx), mh, 11); c.fill();
+    c.font = '800 16px "Segoe UI", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff';
+    c.fillText('FÄCHELN · im grünen Bereich halten', mx + mw / 2, my - 14);
+    c.restore();
+  }
+  function dryFx(him) { F.emit({ x: him.x + (Math.random() - 0.5) * 60, y: him.y - 120, vx: (Math.random() - 0.5) * 40, vy: -120, k: 0, s: 8, s1: 18, c: Z.rgba('#ffffff', 0.5), life: 0.8, drag: 1 }); }
 
   // ---------------------------------------------------------------------------
   // C) Aufstieg
@@ -230,7 +291,7 @@
       [1550, 'her', 'Wir genießen nur die Aussicht.'],
       [2300, 'Joel', 'Ist deine Hose eigentlich schon trocken?'],
       [2350, 'him', 'Frag nicht.'],
-      [3100, 'Josia', 'Never let them know your next move – gilt auch fürs Wandern!'],
+      [3100, 'Josia', 'Wer schummelt, trägt Lennys Rucksack!'],
       [3900, 'Lenny', 'Da vorne wird\'s steil. Haltet durch!'],
       [4700, 'her', 'Schau mal, die Sonne geht schon unter.'],
       [5500, 'Maria', 'Gleich sind wir oben!'],
@@ -363,10 +424,10 @@
   }
   const ASK = [
     'Würdest du mal mit mir auf ein Date gehen?',
-    'Never let them know your next move … aber: Date? Du und ich?',
+    'Ich hab da so eine Idee … Du, ich, ein Date?',
     'Rein hypothetisch … würdest du mich heir– Moment. Da muss ich zurückrudern. Ich meinte: ein Date?'
   ];
-  const ANSWER = ['Ja.', 'Ja! Go with the flow.', 'Ja … aber diesmal trage ich kein Wasser.'];
+  const ANSWER = ['Ja.', 'Ja. Sehr gerne sogar.', 'Ja … aber diesmal trage ich kein Wasser.'];
   function updateChoice(events, onPick) {
     const ch = S.choice;
     for (const e of events) {
@@ -512,6 +573,7 @@
     if (S.phase === 'dry') { // Küchenrolle + Fächer
       const [hx, hy] = C.handWorld(him, 1); c.fillStyle = '#fbfaf5'; c.fillRect(hx - 18, hy - 10, 36, 26);
       const [fx, fy] = C.handWorld(her, 1); c.save(); c.translate(fx, fy); c.rotate(Math.sin(S.t * 18) * 0.4); c.fillStyle = '#ffd36b'; c.fillRect(-6, -60, 46, 60); c.fillStyle = '#e06a8a'; c.fillRect(-6, -60, 46, 10); c.restore();
+      drawDryGame(c);
     }
   }
   function drawTray(c) {
@@ -591,9 +653,12 @@
     people.sort((a, b) => (a.ch === S.her ? 1 : 0) - (b.ch === S.her ? 1 : 0));
     for (const { ch } of people) if (ch.x > -200 && ch.x < 2120) C.draw(c, ch, { time: S.t, noShadow: ch.jy > 0 });
     // Vordergrund-Büsche (unscharf)
-    c.save(); c.filter = 'blur(5px)';
-    for (const b of hk.bushes) { const sx = b.x - cx * 1.25 + 960; if (sx < -300 || sx > 2200) continue; const y = 1080 + 30; c.fillStyle = '#2b4426'; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(sx + (k - 1.5) * 60 * b.s, y - 60 * b.s - (k % 2) * 30, 80 * b.s, 0, 6.283); c.fill(); } }
-    c.filter = 'none'; c.restore();
+    for (const b of hk.bushes) {
+      const sx = b.x - cx * 1.25 + 960; if (sx < -300 || sx > 2200) continue;
+      const bs = Math.round(b.s * 20) / 20;
+      const spr = F.blurSprite('bush' + bs, 400 * bs, 300 * bs, 5, cc => { cc.fillStyle = '#2b4426'; for (let k = 0; k < 4; k++) { cc.beginPath(); cc.arc((k - 1.5) * 60 * bs, -(k % 2) * 30, 80 * bs, 0, 6.283); cc.fill(); } });
+      F.drawSprite(c, spr, sx, 1080 + 30 - 60 * bs);
+    }
     // warmes Licht über alles
     c.save(); c.globalCompositeOperation = 'lighter';
     const lg = c.createRadialGradient(1500, sunY, 50, 1500, sunY, 1300); lg.addColorStop(0, Z.rgba('#ff9a50', 0.18 + prog * 0.12)); lg.addColorStop(1, 'rgba(255,120,60,0)');
@@ -670,7 +735,7 @@
     if (S.phase === 'tray') drawTrayUI(c);
     if (S.phase === 'dry') {
       bar(c, 'NASSE HOSE', 1 - S.him.wet, '#7fc4ff', '#ffffff');
-      c.save(); c.textAlign = 'center'; c.font = '600 26px "Segoe UI", sans-serif'; c.fillStyle = '#fff'; c.fillText(s.him.name + ': ' + kh.act + ' hämmern (rubbeln)   ·   ' + s.her.name + ': ' + ks.left + ' ' + ks.right + ' abwechselnd (fächeln)', 960, 1040); c.restore();
+      c.save(); c.textAlign = 'center'; c.font = '600 26px "Segoe UI", sans-serif'; c.fillStyle = '#fff'; c.fillText(s.him.name + ': ' + kh.act + ', wenn der Ring den Kreis trifft   ·   ' + s.her.name + ': ' + ks.left + ' ' + ks.right + ' abwechselnd – im grünen Bereich   ·   noch ' + Math.max(0, Math.ceil(DRY_MAX - (S.dryT || 0))) + ' s', 960, 1040); c.restore();
     }
     if (S.phase === 'hike' || S.phase === 'readyHike' || S.phase === 'narrB') drawHikeUI(c, kh, ks);
     if (S.phase === 'sync') drawSyncUI(c, kh, ks);
@@ -698,8 +763,8 @@
       [s.him.name, COL.him, 'schneidet den Blechkuchen in 6 gleiche Stücke: ' + kh.act + ' drücken, wenn das Messer genau auf der Markierung ist.', kh.act]
     ], S.ready, names, cols, keys);
     if (S.phase === 'readyDry') F.readyPanel(c, 'Hose trocknen', [
-      [s.him.name, COL.him, 'rubbelt mit Küchenrolle: ' + kh.act + ' so schnell wie möglich drücken!', kh.act],
-      [s.her.name, COL.her, 'fächelt Luft zu: ' + ks.left + ' und ' + ks.right + ' abwechselnd drücken!', ks.left + ' ' + ks.right]
+      [s.him.name, COL.him, 'tupft mit Küchenrolle: ' + kh.act + ' genau dann, wenn der schrumpfende Ring den gelben Kreis trifft. Hämmern bringt nix!', kh.act],
+      [s.her.name, COL.her, 'fächelt: ' + ks.left + ' / ' + ks.right + ' abwechselnd – im grünen Bereich bleiben. Zu wild, und die Serviette fliegt weg. Trefft ihr beide gleichzeitig: Teamwork-Bonus!', ks.left + ' ' + ks.right]
     ], S.ready, names, cols, keys);
     if (S.phase === 'readyHike') F.readyPanel(c, 'Der Aufstieg', [
       [s.him.name, COL.him, kh.right + ' laufen, ' + kh.up + ' springen (Wurzeln, Steine, Pfützen), ' + kh.down + ' ducken (Äste).', kh.left + kh.right + ' ' + kh.up + ' ' + kh.down],

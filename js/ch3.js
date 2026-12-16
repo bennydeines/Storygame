@@ -4,7 +4,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).ch3 = 6;
+  (Z.FILES = Z.FILES || {}).ch3 = 7;
   const D = Z.date, H = Z.hill, C = Z.chars, F = Z.fx, A = Z.audio, M = Z.music;
   const COL = { him: '#6fb6ff', her: '#ff7aa8', Kellner: '#e8b86a' };
   const Ch = Z.ch3 = {};

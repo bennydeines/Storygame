@@ -3,7 +3,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).chars = 6;
+  (Z.FILES = Z.FILES || {}).chars = 7;
   const C = Z.chars = {};
 
   C.SKIN = ['#fde3cf', '#f4caa9', '#e3ad86', '#c68a62', '#9a6443', '#6b4230'];
@@ -64,7 +64,9 @@
   };
   C.setPose = function (ch, name, extra) { ch.target = Object.assign({}, P0, typeof name === 'string' ? P[name] : name, extra || {}); };
   C.snap = function (ch) { ch.pose = Object.assign({}, ch.target); };
-  C.overlay = function (ch, name, dur) { ch.over = typeof name === 'string' ? P[name] : name; ch.overT = dur || 0.3; ch.overMax = ch.overT; };
+  C.overlay = function (ch, name, dur) { ch.over = typeof name === 'string' ? P[name] : name; ch.overT = dur || 0.3; ch.overMax = ch.overT; C.bounce(ch, 0.7); };
+  // Federndes Squash & Stretch (k 0..1)
+  C.bounce = function (ch, k) { ch.sqT = 0; ch.sqK = Math.max(ch.sqK || 0, k === undefined ? 1 : k); };
   C.express = function (ch, e, dur) { ch.expr = e; ch.exprT = dur || 0; };
 
   C.update = function (ch, dt) {
@@ -91,6 +93,8 @@
     ch.flare = Z.damp(ch.flare, Math.min(1, Math.abs(ch.spinV) * 0.5), 6, dt);
     ch.strum = Math.max(0, ch.strum - dt * 6);
     ch.glow = Math.max(0, ch.glow - dt * 2);
+    ch.breath = (ch.breath === undefined ? Math.random() * 6 : ch.breath) + dt * 1.9;
+    if (ch.sqK) { ch.sqT += dt; if (ch.sqT > 0.6) ch.sqK = 0; }
   };
 
   // ---------------------------------------------------------------------------
@@ -439,6 +443,10 @@
     ctx.scale(u, u);
     const sc = Math.cos(ch.spin * Math.PI * 2);
     if (ch.spin) ctx.scale(0.25 + 0.75 * Math.abs(sc), 1);
+    // Atmen + Squash & Stretch (Fußpunkt bleibt stehen)
+    let sq = Math.sin(ch.breath || 0) * 0.007;
+    if (ch.sqK) sq += Math.sin(ch.sqT * 26) * Math.exp(-ch.sqT * 9) * 0.07 * ch.sqK;
+    if (sq) ctx.scale(1 - sq * 0.6, 1 + sq);
     ctx.translate(0, p.bob + 0.45 * p.sit);
     if (!opt.noShadow && p.sit < 0.5) {
       const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.3);

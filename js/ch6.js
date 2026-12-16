@@ -5,7 +5,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).ch6 = 6;
+  (Z.FILES = Z.FILES || {}).ch6 = 7;
   const K = Z.teck, R = Z.rain, H = Z.hill, D = Z.date, C = Z.chars, F = Z.fx, A = Z.audio, M = Z.music;
   const COL = { him: '#6fb6ff', her: '#ff7aa8' };
   const Ch = Z.ch6 = {};
@@ -99,7 +99,7 @@
     if (a === b) lines.push({ who: 'her', text: 'Gleicher Plan! Wir wären ein gefährliches Team.', expr: 'laugh' });
     else lines.push({ who: 'him', text: PLANS[a][2], expr: 'grin' }, { who: 'her', text: PLANS[b][2], expr: 'laugh' });
     lines.push({ who: 'him', text: 'Oder … wir klettern einfach über die Mauer.', expr: 'grin' });
-    lines.push({ who: 'her', text: 'Never let them know your next move!', expr: 'laugh', fx: () => A.sfx.laugh(2) });
+    lines.push({ who: 'her', text: 'Du bist verrückt. Ich bin dabei!', expr: 'laugh', fx: () => A.sfx.laugh(2) });
     return lines;
   }
 

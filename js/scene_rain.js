@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).scene_rain = 6;
+  (Z.FILES = Z.FILES || {}).scene_rain = 7;
   const R = Z.rain = {};
   const cache = {};
 

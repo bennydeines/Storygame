@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).audio = 6;
+  (Z.FILES = Z.FILES || {}).audio = 7;
   const A = Z.audio = { ctx: null };
   let ctx = null, master, music, sfx, revSend, noise;
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);

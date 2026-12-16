@@ -5,7 +5,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).ch4 = 6;
+  (Z.FILES = Z.FILES || {}).ch4 = 7;
   const R = Z.rain, C = Z.chars, F = Z.fx, A = Z.audio, M = Z.music;
   const COL = { him: '#6fb6ff', her: '#ff7aa8', Kellnerin: '#e8b86a' };
   const Ch = Z.ch4 = {};
@@ -104,7 +104,7 @@
         else { W.obs.push({ x, w: 120 + r() * 40, hit: [false, false], sync: false }); x += 480; }
         x += r() * 200;
       }
-      W.lines = [[350, 'her', 'Abenteuer, hast du gesagt …'], [1100, 'him', 'Never let them know your next move!'], [2200, 'her', 'Ich glaub, wir haben uns verlaufen.'], [2900, 'him', 'Go with the flow!'], [3700, 'her', 'Meine Schuhe sind komplett hinüber.'], [4400, 'him', 'Wir sind komplett hinüber.'], [5500, 'him', 'Da vorne! Lichter! Ein Café!']];
+      W.lines = [[350, 'her', 'Abenteuer, hast du gesagt …'], [1100, 'him', 'Vertrau mir, ich kenn den Weg!'], [2200, 'her', 'Ich glaub, wir haben uns verlaufen.'], [2900, 'him', 'Wege werden überbewertet.'], [3700, 'her', 'Meine Schuhe sind komplett hinüber.'], [4400, 'him', 'Wir sind komplett hinüber.'], [5500, 'him', 'Da vorne! Lichter! Ein Café!']];
     }
     W.lines = W.lines.map(([x, who, text]) => ({ x, who, text, shown: false }));
     for (const ch of [him, her]) { ch.s = 0.9; ch.turn = 0.45; ch.back = false; C.express(ch, 'smile'); }
@@ -234,7 +234,7 @@
     { who: 'her', text: 'Ist mir gar nicht aufgefallen.', expr: 'grin' },
     { who: 'him', text: 'Willst du meine Hand halten?', expr: 'nervous' }
   ];
-  const HER_ANSWERS = ['Ja.', 'Hab mich schon gefragt, wann du fragst.', 'Never let them know your next move … ja!'];
+  const HER_ANSWERS = ['Ja.', 'Hab mich schon gefragt, wann du fragst.', 'Nur wenn du nicht mehr loslässt.'];
   const ADVENTURE = () => [
     { who: 'her', text: 'Wollen wir einen anderen Weg zurück? Ein bisschen Abenteuer?', expr: 'happy' },
     { who: 'him', text: 'Durch den Wald? Bei dem Regen?', expr: 'surprised' },
@@ -492,9 +492,8 @@
     if (ex < 2400) { c.save(); c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(ex, 760, 20, ex, 760, 420); gl.addColorStop(0, 'rgba(255,200,120,0.5)'); gl.addColorStop(1, 'rgba(255,160,80,0)'); c.fillStyle = gl; c.fillRect(ex - 420, 340, 840, 840); c.restore(); c.fillStyle = '#ffd890'; c.fillRect(ex - 60, 700, 120, 120); c.fillStyle = '#3a2618'; c.fillRect(ex - 64, 696, 128, 6); c.fillRect(ex - 4, 700, 8, 120); }
     R.drawRain(c, S.rain, S.rainLvl, S.wind, 'rgba(170,190,220,1)');
     // Vordergrund-Farne
-    c.save(); c.filter = 'blur(4px)'; c.fillStyle = '#121a12';
-    for (let k = -1; k < 6; k++) { const x = ((k * 520 - cx * 1.3) % 3120 + 3120) % 3120 - 300; for (let j = 0; j < 6; j++) { c.beginPath(); c.ellipse(x + j * 24, 1070, 18, 110, -0.6 + j * 0.24, 0, 6.283); c.fill(); } }
-    c.filter = 'none'; c.restore();
+    const fern = F.blurSprite('fern', 400, 260, 4, cc => { cc.fillStyle = '#121a12'; for (let j = 0; j < 6; j++) { cc.beginPath(); cc.ellipse(j * 24 - 60, 0, 18, 110, -0.6 + j * 0.24, 0, 6.283); cc.fill(); } });
+    for (let k = -1; k < 6; k++) { const x = ((k * 520 - cx * 1.3) % 3120 + 3120) % 3120 - 300; F.drawSprite(c, fern, x + 60, 1070); }
   }
   function drawCafe(c) {
     if (S.cafeBg) c.drawImage(S.cafeBg, 0, 0);

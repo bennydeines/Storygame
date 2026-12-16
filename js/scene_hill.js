@@ -3,7 +3,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).scene_hill = 6;
+  (Z.FILES = Z.FILES || {}).scene_hill = 7;
   const H = Z.hill = {};
   const sh = Z.shade;
 

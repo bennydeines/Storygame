@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const Z = g.WZ;
-  (Z.FILES = Z.FILES || {}).scene_ball = 6;
+  (Z.FILES = Z.FILES || {}).scene_ball = 7;
   const S = Z.ball = {};
   const VW = 1920, VH = 1080, FLOOR = 612;
 
@@ -329,14 +329,12 @@
     c.restore();
   };
   S.drawForeground = function (c, t) {
-    c.save();
-    c.filter = 'blur(6px)';
-    c.fillStyle = 'rgba(8,2,6,0.85)';
+    const F = Z.fx;
     for (const [x, y, s] of [[60, 1080, 1.4], [230, 1100, 1.2], [1700, 1090, 1.35], [1860, 1070, 1.5]]) {
-      c.beginPath(); c.arc(x + Math.sin(t * 0.7 + x) * 6, y - 330 * s, 70 * s, 0, 6.283); c.fill();
-      c.beginPath(); c.ellipse(x, y - 80 * s, 120 * s, 240 * s, 0, 0, 6.283); c.fill();
+      const head = F.blurSprite('fgHead' + s, 140 * s, 140 * s, 6, cc => { cc.fillStyle = 'rgba(8,2,6,0.85)'; cc.beginPath(); cc.arc(0, 0, 70 * s, 0, 6.283); cc.fill(); });
+      const body = F.blurSprite('fgBody' + s, 240 * s, 480 * s, 6, cc => { cc.fillStyle = 'rgba(8,2,6,0.85)'; cc.beginPath(); cc.ellipse(0, 0, 120 * s, 240 * s, 0, 0, 6.283); cc.fill(); });
+      F.drawSprite(c, head, x + Math.sin(t * 0.7 + x) * 6, y - 330 * s);
+      F.drawSprite(c, body, x, y - 80 * s);
     }
-    c.filter = 'none';
-    c.restore();
   };
 })(typeof window !== 'undefined' ? window : globalThis);
